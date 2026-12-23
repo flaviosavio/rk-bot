@@ -1,4 +1,4 @@
-"""Bot Discord per Renaissance Kingdoms: !posizione, !profilo, !mappa, !notizie e !chiedi."""
+"""Bot Discord per Renaissance Kingdoms: i comandi sono descritti in README.md."""
 
 import asyncio
 import logging
@@ -16,6 +16,7 @@ import conoscenza
 import esperto
 import mappa as maps
 import notizie as press
+import percorso as travel
 import ryence
 
 TOKEN_FILE = Path(__file__).with_name("token.txt")
@@ -254,6 +255,75 @@ async def news_reply(session, wanted):
     return "\n".join([text, *(f"- {name}" for name in names)])[:2000], None
 
 
+def day_count(number):
+    return "1 giorno" if number == 1 else f"{number} giorni"
+
+
+def format_route(start, end, route):
+    """Durata e città attraversate, con il giorno di arrivo in ognuna."""
+    embed = discord.Embed(
+        title=discord.utils.escape_markdown(f"Da {start.name} a {end.name}"),
+        url=travel.SOURCE_URL,
+    )
+    embed.set_footer(text="Solo via terra, secondo il calcolatore di kralstvata.com.")
+    if route is None:
+        embed.description = "Non ci si arriva via terra: serve una nave."
+        return embed
+    lines = [
+        f"**{day_count(travel.days(route.steps))}** di viaggio, "
+        f"{day_count(travel.days(route.steps, paying=True))} pagando gli dei.",
+        f"Caselle: {route.steps}",
+        "",
+        "**Città lungo la strada**",
+        f"Partenza: {start.name}",
+    ]
+    for town, steps in route.towns[1:]:
+        province = f" ({town.province})" if town.province else ""
+        lines.append(f"Giorno {travel.days(steps)}: {town.name}{province}")
+    embed.description = "\n".join(lines)
+    if len(embed.description) > 1800:  # vale anche per i canali senza riquadri
+        embed.description = embed.description[:1800].rsplit("\n", 1)[0] + "\n…"
+    return embed
+
+
+async def route_reply(session, text):
+    """Testo oppure riquadro."""
+    usage = (
+        "Scrivi partenza e arrivo separati da un trattino, per esempio "
+        "`!percorso Milano - La Spezia`."
+    )
+    if not text:
+        return usage
+    try:
+        roads = await travel.get_roads(session)
+    except travel.RouteError as error:
+        log.warning("Percorso %r non disponibile: %s", text, error)
+        return "Il calcolatore dei viaggi non risponde o è cambiato. Riprova più tardi."
+    names = travel.split_request(roads, text)
+    if names is None:
+        return usage
+    ends = []
+    for name in names:
+        found = travel.find_towns(roads, name)
+        if len(found) == 1:
+            ends.append(found[0])
+            continue
+        name = discord.utils.escape_markdown(name[:50])
+        if found:
+            question = f"Quale città intendi con {name}? Aggiungi la provincia:"
+            options = [f"{t.name} {t.province}".strip() for t in found[:15]]
+        else:
+            question = f"Non trovo la città {name} sulla mappa."
+            options = travel.similar_towns(roads, name)
+            if options:
+                question += " Forse cercavi:"
+        return "\n".join([question, *(f"- {option}" for option in options)])
+    start, end = ends
+    if start == end:
+        return f"Partenza e arrivo sono la stessa città: {start.name}."
+    return format_route(start, end, travel.shortest_route(roads, start, end))
+
+
 def channel_matches(channel, wanted):
     """Il canale si indica con l'ID o con il nome, per esempio Test."""
     if wanted.isdecimal():
@@ -294,6 +364,7 @@ class RKBot(commands.Bot):
         self.add_command(profilo)
         self.add_command(mappa)
         self.add_command(notizie)
+        self.add_command(percorso)
         self.add_command(chiedi)
 
     async def setup_hook(self):
@@ -447,6 +518,20 @@ async def notizie(ctx, *, luogo=""):
         await ctx.send(embed=embed)
         return
     await ctx.send(text, suppress_embeds=True)
+
+
+@commands.command()
+@commands.cooldown(3, 15)
+async def percorso(ctx, *, viaggio=""):
+    """Giorni di viaggio da una città a un'altra."""
+    async with ctx.typing():
+        reply = await route_reply(ctx.bot.http_session, viaggio.strip())
+    if isinstance(reply, discord.Embed):
+        if ctx.channel.permissions_for(ctx.me).embed_links:
+            await ctx.send(embed=reply)
+            return
+        reply = embed_as_text(reply)
+    await ctx.send(reply, suppress_embeds=True)
 
 
 def split_message(text, size=2000):

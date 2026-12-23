@@ -29,6 +29,13 @@ notizie nazionali; quelle locali stanno sotto le singole province. Se
 regno e provincia hanno lo stesso nome, per la seconda si scrive
 `!notizie provincia Venezia`. `!notizie` da solo elenca i regni.
 
+`!percorso Milano - La Spezia` calcola i giorni di viaggio via terra tra due
+città e mostra quelle attraversate, con le strade e le regole del
+[calcolatore di kralstvata.com](https://kralstvata.com/?t=pathfind): due caselle
+al giorno, tre pagando gli dei. Vale anche `!percorso da Milano a La Spezia`. Se
+i percorsi più brevi sono più di uno, mostra quello che tocca più città. Non
+calcola i viaggi in nave.
+
 `!chiedi <domanda>` risponde in italiano su regole e storia del gioco, con i
 link alle pagine usate. Un'AI (Google Gemini, piano gratuito) cerca in un
 archivio locale con tutte le voci della
