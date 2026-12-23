@@ -286,7 +286,7 @@ class ChooseChannelTest(unittest.IsolatedAsyncioTestCase):
         await self.ready([])
         self.input.assert_not_called()
         self.assertIn("client_id=7", self.printed)
-        self.assertIn("permissions=19456", self.printed)
+        self.assertIn("permissions=52224", self.printed)
 
 
 if __name__ == "__main__":

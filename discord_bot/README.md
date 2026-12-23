@@ -16,6 +16,11 @@ anche quando il sito non ha dati su quel nome; la scheda si apre a chi è
 collegato al gioco. "Dati della
 città" è la data dell'ultimo caricamento per la città di residenza.
 
+`!mappa` mostra nel canale la mappa dei Regni e il link alla fonte,
+[kralstvata.com](https://kralstvata.com/?t=map). `!mappa italia` mostra solo
+l'Italia, con i nomi delle città leggibili. Le immagini restano nella cartella
+`mappe` e vengono rifatte se hanno più di una settimana.
+
 La data dice quanto è recente l'informazione: il sito conosce solo gli
 avvistamenti che i suoi utenti hanno caricato. Il bot non accede al gioco e
 non usa le credenziali di alcun personaggio.
@@ -29,7 +34,7 @@ Serve Python 3.10 o successivo.
    e genera il token. Il token è una password: non condividerlo e non
    salvarlo nel repository.
 2. In **OAuth2 > URL Generator** scegli `bot` e i permessi **View Channels**,
-   **Send Messages** ed **Embed Links**, poi apri il link per invitarlo nel tuo server. Se il
+   **Send Messages**, **Embed Links** e **Attach Files**, poi apri il link per invitarlo nel tuo server. Se il
    canale è privato, aggiungi il bot anche ai permessi del canale.
 3. Avvia il bot:
 

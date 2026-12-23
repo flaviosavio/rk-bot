@@ -1,4 +1,4 @@
-"""Bot Discord per Renaissance Kingdoms: !posizione e !profilo."""
+"""Bot Discord per Renaissance Kingdoms: !posizione, !profilo e !mappa."""
 
 import asyncio
 import logging
@@ -12,6 +12,7 @@ import aiohttp
 import discord
 from discord.ext import commands
 
+import mappa as maps
 import ryence
 
 TOKEN_FILE = Path(__file__).with_name("token.txt")
@@ -51,7 +52,7 @@ STUDIES = {
 VALID_NAME = re.compile(r"[^\s%`]{2,50}")
 
 PERMISSIONS = discord.Permissions(
-    view_channel=True, send_messages=True, embed_links=True
+    view_channel=True, send_messages=True, embed_links=True, attach_files=True
 )
 
 MONTHS = (
@@ -209,6 +210,7 @@ class RKBot(commands.Bot):
         self.add_check(lambda ctx: channel_matches(ctx.channel, self.channel))
         self.add_command(posizione)
         self.add_command(profilo)
+        self.add_command(mappa)
 
     async def setup_hook(self):
         self.http_session = aiohttp.ClientSession(
@@ -313,6 +315,33 @@ async def profilo(ctx, *, nome=""):
     if embed:
         text = f"{text}\n{embed_as_text(embed)}"
     await ctx.send(text, suppress_embeds=True)
+
+
+@commands.command()
+@commands.cooldown(2, 15)
+async def mappa(ctx, *, zona="regni"):
+    """Mappa dei Regni, intera o di una zona."""
+    source = f"**Fonte**: <{maps.SOURCE_URL}>"
+    zona = zona.strip().casefold()
+    if zona not in maps.AREAS:
+        await ctx.send(
+            f"Mappe disponibili: `!mappa` e `!mappa italia`.\n{source}"
+        )
+        return
+    if not ctx.channel.permissions_for(ctx.me).attach_files:
+        await ctx.send(
+            f"{source}\nPer mostrare l'immagine mi serve il permesso "
+            "**Allegare file** in questo canale."
+        )
+        return
+    async with ctx.typing():
+        try:
+            path = await maps.get_map(ctx.bot.http_session, zona)
+        except maps.MapError as error:
+            log.warning("Mappa %s non disponibile: %s", zona, error)
+            await ctx.send(f"{source}\nImmagine non disponibile, riprova più tardi.")
+            return
+        await ctx.send(source, file=discord.File(path))
 
 
 def read_token():
