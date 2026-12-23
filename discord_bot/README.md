@@ -29,8 +29,9 @@ Serve Python 3.10 o successivo.
 
    **Windows:** doppio clic su `avvia.bat`. La prima volta installa ciò che
    serve e apre `token.txt` nel Blocco note: incolla il token, salva e chiudi.
-   Per cambiarlo, modifica quel file. Risponde nel canale `Test`: per cambiarlo,
-   modifica la riga `DISCORD_CHANNEL` nel file.
+   Per cambiarlo, modifica quel file. Risponde nel canale `Test`; se
+   non lo trova, elenca i canali e chiede quale usare. La scelta resta in
+   `canale.txt`: per cambiare canale, cancella quel file.
 
    **Linux o macOS**, da questa cartella:
 

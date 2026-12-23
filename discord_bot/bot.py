@@ -1,5 +1,6 @@
 """Bot Discord per Renaissance Kingdoms: !posizione <nome>."""
 
+import asyncio
 import logging
 import os
 import re
@@ -14,6 +15,7 @@ from discord.ext import commands
 import ryence
 
 TOKEN_FILE = Path(__file__).with_name("token.txt")
+CHANNEL_FILE = Path(__file__).with_name("canale.txt")
 PROFILE_URL = "https://www.renaissancekingdoms.com/FichePersonnage.php?login="
 STATUS = {
     "Kloster": "In convento",
@@ -23,6 +25,8 @@ STATUS = {
 }
 # Spazi e % hanno un significato speciale nella ricerca del sito.
 VALID_NAME = re.compile(r"[^\s%`]{2,50}")
+
+PERMISSIONS = discord.Permissions(view_channel=True, send_messages=True)
 
 log = logging.getLogger("rk-discord")
 
@@ -80,6 +84,20 @@ def channel_matches(channel, wanted):
     return (getattr(channel, "name", None) or "").casefold() == wanted.casefold()
 
 
+def describe(channel):
+    return f"#{channel.name} ({channel.guild.name})"
+
+
+def can_reply(channel):
+    allowed = channel.permissions_for(channel.guild.me)
+    send = (
+        allowed.send_messages_in_threads
+        if isinstance(channel, discord.Thread)
+        else allowed.send_messages
+    )
+    return allowed.view_channel and send
+
+
 class RKBot(commands.Bot):
     def __init__(self, channel):
         intents = discord.Intents.default()
@@ -91,6 +109,7 @@ class RKBot(commands.Bot):
             allowed_mentions=discord.AllowedMentions.none(),
         )
         self.channel = channel
+        self.choosing = False
         self.http_session = None
         self.add_check(lambda ctx: channel_matches(ctx.channel, self.channel))
         self.add_command(posizione)
@@ -107,20 +126,65 @@ class RKBot(commands.Bot):
 
     async def on_ready(self):
         log.info("Connesso come %s", self.user)
+        if self.choosing:  # on_ready si ripete a ogni riconnessione
+            return
         found = [
-            f"#{channel.name} ({guild.name})"
-            for guild in self.guilds
-            for channel in guild.text_channels
-            if channel_matches(channel, self.channel)
+            c for c in self.visible_channels() if channel_matches(c, self.channel)
         ]
-        if found:
-            log.info("Rispondo in: %s", ", ".join(found))
-        else:
-            log.warning(
-                "Canale %r non trovato: invita il bot nel server e, se il "
-                "canale è privato, aggiungilo ai suoi permessi.",
-                self.channel,
+        if not found:
+            self.choosing = True
+            try:
+                found = await self.choose_channel()
+            finally:
+                self.choosing = False
+        for channel in found:
+            log.info("Rispondo in: %s", describe(channel))
+            if not can_reply(channel):
+                log.warning(
+                    "Qui il bot non può leggere o scrivere: nelle impostazioni "
+                    "del canale, in Permessi, aggiungi RK-Bot."
+                )
+
+    def visible_channels(self):
+        return [
+            channel
+            for guild in self.guilds
+            for channel in (
+                *guild.text_channels,
+                *guild.voice_channels,
+                *guild.threads,
             )
+        ]
+
+    async def choose_channel(self):
+        """Fa scegliere il canale nella finestra e ricorda la scelta."""
+        log.warning("Canale %r non trovato.", self.channel)
+        channels = self.visible_channels()
+        if not channels:
+            print(
+                "\nIl bot non è in nessun server, oppure non vede canali.\n"
+                "Invitalo con questo link, poi chiudi e riavvia:\n"
+                f"{discord.utils.oauth_url(self.user.id, permissions=PERMISSIONS)}"
+            )
+            return []
+        print("\nCanali disponibili:")
+        for number, channel in enumerate(channels, 1):
+            note = "" if can_reply(channel) else "  [mancano i permessi]"
+            print(f"  {number}. {describe(channel)}{note}")
+        while True:
+            try:
+                answer = await asyncio.to_thread(
+                    input, "\nScrivi il numero del canale e premi Invio: "
+                )
+            except EOFError:
+                return []
+            if answer.strip().isdecimal() and 1 <= int(answer) <= len(channels):
+                break
+            print(f"Serve un numero da 1 a {len(channels)}.")
+        channel = channels[int(answer) - 1]
+        self.channel = str(channel.id)
+        CHANNEL_FILE.write_text(self.channel, encoding="utf-8")
+        return [channel]
 
     async def on_command_error(self, ctx, error):
         if isinstance(error, (commands.CommandNotFound, commands.CheckFailure)):
@@ -150,8 +214,17 @@ def read_token():
     return token.strip()
 
 
+def read_channel():
+    """La scelta fatta nella finestra vale più di DISCORD_CHANNEL."""
+    if CHANNEL_FILE.exists():
+        chosen = CHANNEL_FILE.read_text(encoding="utf-8").strip()
+        if chosen.isdecimal():
+            return chosen
+    return os.environ.get("DISCORD_CHANNEL", "").strip().lstrip("#")
+
+
 def main():
-    channel = os.environ.get("DISCORD_CHANNEL", "").strip().lstrip("#")
+    channel = read_channel()
     if not channel:
         sys.exit("Imposta DISCORD_CHANNEL con il nome o l'ID del canale.")
     token = read_token()

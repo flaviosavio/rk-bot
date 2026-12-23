@@ -132,5 +132,60 @@ class TokenTest(unittest.TestCase):
         self.assertEqual(self.read(b""), "")
 
 
+def fake_channel(id_, name, allowed=True):
+    permissions = SimpleNamespace(view_channel=allowed, send_messages=allowed)
+    return SimpleNamespace(
+        id=id_,
+        name=name,
+        guild=SimpleNamespace(name="Test", me=None),
+        permissions_for=lambda member: permissions,
+    )
+
+
+class ChooseChannelTest(unittest.IsolatedAsyncioTestCase):
+    async def ready(self, channels, answers=()):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name, "canale.txt")
+        client = bot.RKBot("Test")
+        client._connection.user = SimpleNamespace(id=7)
+        with (
+            mock.patch.object(bot, "CHANNEL_FILE", self.file),
+            mock.patch.object(client, "visible_channels", lambda: channels),
+            mock.patch("builtins.input", side_effect=answers) as self.input,
+            mock.patch("builtins.print") as printed,
+            self.assertLogs("rk-discord", "INFO") as logs,
+        ):
+            await client.on_ready()
+            self.saved = bot.read_channel()
+        self.printed = "\n".join(str(c.args[0]) for c in printed.call_args_list)
+        self.logs = "\n".join(logs.output)
+        return client
+
+    async def test_known_channel_is_not_asked(self):
+        await self.ready([fake_channel(1, "test")])
+        self.input.assert_not_called()
+        self.assertIn("Rispondo in: #test (Test)", self.logs)
+
+    async def test_choice_is_remembered(self):
+        client = await self.ready(
+            [fake_channel(1, "generale"), fake_channel(2, "🧪│test")],
+            ["x", "3", "2"],
+        )
+        self.assertIn("2. #🧪│test (Test)", self.printed)
+        self.assertEqual((client.channel, self.saved), ("2", "2"))
+        self.assertIn("Rispondo in: #🧪│test (Test)", self.logs)
+
+    async def test_missing_permissions_are_reported(self):
+        await self.ready([fake_channel(1, "test", allowed=False)])
+        self.assertIn("non può leggere o scrivere", self.logs)
+
+    async def test_no_server_shows_invite(self):
+        await self.ready([])
+        self.input.assert_not_called()
+        self.assertIn("client_id=7", self.printed)
+        self.assertIn("permissions=3072", self.printed)
+
+
 if __name__ == "__main__":
     unittest.main()
