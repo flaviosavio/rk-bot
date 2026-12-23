@@ -1,4 +1,4 @@
-"""Bot Discord per Renaissance Kingdoms: !posizione, !profilo e !mappa."""
+"""Bot Discord per Renaissance Kingdoms: !posizione, !profilo, !mappa e !chiedi."""
 
 import asyncio
 import logging
@@ -12,10 +12,13 @@ import aiohttp
 import discord
 from discord.ext import commands
 
+import conoscenza
+import esperto
 import mappa as maps
 import ryence
 
 TOKEN_FILE = Path(__file__).with_name("token.txt")
+AI_KEY_FILE = Path(__file__).with_name("chiave-ai.txt")
 CHANNEL_FILE = Path(__file__).with_name("canale.txt")
 PROFILE_URL = "https://www.renaissancekingdoms.com/FichePersonnage.php?login="
 STATUS = {
@@ -207,15 +210,20 @@ class RKBot(commands.Bot):
         self.channel = channel
         self.choosing = False
         self.http_session = None
+        self.ai_key = ""
         self.add_check(lambda ctx: channel_matches(ctx.channel, self.channel))
         self.add_command(posizione)
         self.add_command(profilo)
         self.add_command(mappa)
+        self.add_command(chiedi)
 
     async def setup_hook(self):
         self.http_session = aiohttp.ClientSession(
             timeout=aiohttp.ClientTimeout(total=20)
         )
+        self.ai_key = read_secret("GEMINI_API_KEY", AI_KEY_FILE)
+        if not self.ai_key:
+            log.warning("!chiedi è spento: manca la chiave in %s", AI_KEY_FILE.name)
 
     async def close(self):
         if self.http_session:
@@ -285,10 +293,16 @@ class RKBot(commands.Bot):
         return [channel]
 
     async def on_command_error(self, ctx, error):
+        if isinstance(error, commands.NotOwner):
+            await ctx.send("Per ora `!chiedi` risponde solo al proprietario del bot.")
+            return
         if isinstance(error, (commands.CommandNotFound, commands.CheckFailure)):
             return
         if isinstance(error, commands.CommandOnCooldown):
             await ctx.send(f"Aspetta {error.retry_after:.0f} secondi e riprova.")
+            return
+        if isinstance(error, commands.MaxConcurrencyReached):
+            await ctx.send("Sto già rispondendo ad altre domande: riprova tra poco.")
             return
         log.error("Errore nel comando", exc_info=error)
 
@@ -344,14 +358,60 @@ async def mappa(ctx, *, zona="regni"):
         await ctx.send(source, file=discord.File(path))
 
 
-def read_token():
-    token = os.environ.get("DISCORD_TOKEN", "")
-    if not token and TOKEN_FILE.exists():
+def split_message(text, size=2000):
+    """Divide a fine riga i testi oltre il limite di Discord."""
+    parts = []
+    while len(text) > size:
+        cut = max(text.rfind("\n", 0, size), 0) or text.rfind(" ", 0, size)
+        cut = cut if cut > 0 else size
+        parts.append(text[:cut].rstrip())
+        text = text[cut:].lstrip()
+    return [*parts, text] if text else parts
+
+
+@commands.command()
+@commands.cooldown(3, 60)
+@commands.max_concurrency(2)
+@commands.is_owner()  # nell'UE il piano gratuito di Gemini vale solo per chi ha la chiave
+async def chiedi(ctx, *, domanda=""):
+    """Domanda libera sui Regni, con risposta basata sull'archivio."""
+    domanda = domanda.strip()
+    if not 3 <= len(domanda) <= 500:
+        await ctx.send(
+            "Scrivi una domanda, al massimo 500 caratteri: per esempio "
+            "`!chiedi come si diventa sindaco?`"
+        )
+        return
+    if not ctx.bot.ai_key:
+        await ctx.send(f"Manca la chiave dell'AI in `{AI_KEY_FILE.name}`.")
+        return
+    if not conoscenza.DATABASE.exists():
+        await ctx.send(f"Manca l'archivio `{conoscenza.DATABASE.name}`.")
+        return
+    async with ctx.typing():
+        try:
+            reply = await esperto.answer(
+                (ctx.bot.http_session, ctx.bot.ai_key), domanda
+            )
+        except esperto.ExpertError as error:
+            log.warning("!chiedi non riuscito: %r", error.__cause__ or error)
+            reply = str(error)
+    for part in split_message(reply):
+        await ctx.send(part, suppress_embeds=True)
+
+
+def read_secret(variable, path):
+    value = os.environ.get(variable, "")
+    if not value and path.exists():
         # Il Blocco note può salvare in UTF-16 o con il BOM.
-        data = TOKEN_FILE.read_bytes()
+        data = path.read_bytes()
         utf16 = data.startswith((b"\xff\xfe", b"\xfe\xff"))
-        token = data.decode("utf-16" if utf16 else "utf-8-sig", "replace")
-    return token.strip()
+        value = data.decode("utf-16" if utf16 else "utf-8-sig", "replace")
+    return value.strip()
+
+
+def read_token():
+    return read_secret("DISCORD_TOKEN", TOKEN_FILE)
 
 
 def read_channel():

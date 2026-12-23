@@ -21,6 +21,23 @@ città" è la data dell'ultimo caricamento per la città di residenza.
 l'Italia, con i nomi delle città leggibili. Le immagini restano nella cartella
 `mappe` e vengono rifatte se hanno più di una settimana.
 
+`!chiedi <domanda>` risponde in italiano su regole e storia del gioco, con i
+link alle pagine usate. Un'AI (Google Gemini, piano gratuito) cerca in un
+archivio locale con tutte le voci della
+[wiki ufficiale](https://wiki.renaissancekingdoms.com), in inglese e francese, e
+le schede storiche di `storia.md`. Se l'archivio non contiene la risposta, lo
+dice. Può comunque sbagliare: per le cose importanti apri le fonti.
+
+- La chiave si crea su [Google AI Studio](https://aistudio.google.com/apikey) e
+  va in `chiave-ai.txt` (o in `GEMINI_API_KEY`). È personale come il token.
+- Risponde solo al proprietario del bot: nell'UE il
+  [piano gratuito](https://ai.google.dev/gemini-api/terms) non si può offrire ad
+  altri utenti. A Google arrivano la domanda e i brani dell'archivio.
+- Google limita le richieste giornaliere del piano gratuito.
+- `conoscenza.db` non è nel repository, perché la wiki non indica una licenza.
+  Si crea o si aggiorna con `aggiorna-archivio.bat`, oppure con
+  `python3 raccogli.py`.
+
 La data dice quanto è recente l'informazione: il sito conosce solo gli
 avvistamenti che i suoi utenti hanno caricato. Il bot non accede al gioco e
 non usa le credenziali di alcun personaggio.

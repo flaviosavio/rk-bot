@@ -21,6 +21,17 @@ for %%A in (token.txt) do if %%~zA==0 (
   echo Poi torna qui e premi un tasto.
   pause >nul
 )
+if not exist chiave-ai.txt (
+  type nul > chiave-ai.txt
+  echo.
+  echo Per il comando !chiedi serve una chiave gratuita di Google Gemini.
+  echo Creala su https://aistudio.google.com/apikey
+  echo Si apre il Blocco note: incolla la chiave, salva con Ctrl+S e chiudi.
+  echo Se non la vuoi ora, chiudi senza scrivere: gli altri comandi funzionano.
+  start "" notepad.exe chiave-ai.txt
+  echo Poi torna qui e premi un tasto.
+  pause >nul
+)
 ".venv\Scripts\python.exe" bot.py
 goto fine
 
