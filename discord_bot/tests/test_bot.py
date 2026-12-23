@@ -102,6 +102,67 @@ class PositionTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("non risponde o è cambiato", text)
 
 
+def residents_page(*rows, updated="2026-12-22 22:30"):
+    cells = "".join(
+        "<tr>" + "".join(f"<td>{value}</td>" for value in row) + "</tr>"
+        for row in rows
+    )
+    return (
+        f"<table><tr><td><b>Letzte Einspielung</b></td><td>{updated}</td></tr>"
+        "<tr><td><b>Letzte Auswertung</b></td><td>2026-12-23 23:00</td></tr>"
+        f'</table><table id="datatable"><tr><th>Name</th></tr>{cells}</table>'
+    )
+
+
+class ProfileTest(unittest.IsolatedAsyncioTestCase):
+    async def reply(self, *pages):
+        with mock.patch.object(
+            ryence, "_post", mock.AsyncMock(side_effect=pages)
+        ) as self.post:
+            return await bot.profile_reply(None, "Mahya")
+
+    async def test_profile(self):
+        text = await self.reply(
+            people_page(person_row(2, "Mahya", "vecchia")),
+            residents_page(
+                ("Altra", "", "", "", "10", "", "", ""),
+                (
+                    '<a href="http://x/">Mahya</a> (vecchia)',
+                    *("Bäcker", "Weizenfeld", "Maisfeld", "573", "Staat"),
+                    *("Kloster", "Anwesend"),
+                ),
+            ),
+        )
+        self.assertEqual(
+            text,
+            "**Link**: https://www.renaissancekingdoms.com/"
+            "FichePersonnage.php?login=Mahya\n```\nNome: Mahya\n"
+            "Nomi precedenti: vecchia\nCreato il: 2007-10-02\n"
+            "Residenza: Guastalla\nPrincipato: Ducato di Modena\nRegno: SRING\n"
+            "Livello: 573\nMestiere: Fornaio\n"
+            "Campi: Campo di grano, Campo di mais\nStudi: Stato\n"
+            "Stato: In convento\nDati della città: 2026-12-22\n```",
+        )
+        query = self.post.call_args.args[2]
+        self.assertEqual(query["KoenigreichName"], "Sacrum Romanorum Imperium")
+
+    async def test_city_never_uploaded_has_no_date(self):
+        text = await self.reply(
+            people_page(person_row(2, "Mahya")),
+            residents_page(("Mahya", *[""] * 3, "10", *[""] * 3), updated="-"),
+        )
+        self.assertIn("Livello: 10", text)
+        self.assertNotIn("Dati della città", text)
+        self.assertNotIn("Mestiere", text)
+
+    async def test_not_among_residents(self):
+        text = await self.reply(
+            people_page(person_row(2, "Mahya")), residents_page()
+        )
+        self.assertIn("Residenza: Guastalla", text)
+        self.assertIn("Statistiche non disponibili", text)
+
+
 class ChannelTest(unittest.TestCase):
     def test_channel_by_name_or_id(self):
         channel = SimpleNamespace(id=42, name="test")

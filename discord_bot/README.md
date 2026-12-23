@@ -1,4 +1,4 @@
-# Bot Discord: posizione dei personaggi
+# Bot Discord per Renaissance Kingdoms
 
 `!posizione <nome>` risponde con l'ultimo avvistamento registrato da
 [RK-Tools](https://www.ryence.de/RK/evaluation/index.php):
@@ -9,6 +9,10 @@ Città: Ravensburg
 Principato: Grafschaft von Augsburg
 Regno: SRING
 ```
+
+`!profilo <nome>` mostra il link alla scheda e le statistiche pubblicate dallo
+stesso sito: residenza, livello, mestiere, campi, studi e stato. "Dati della
+città" è la data dell'ultimo caricamento per la città di residenza.
 
 La data dice quanto è recente l'informazione: il sito conosce solo gli
 avvistamenti che i suoi utenti hanno caricato. Il bot non accede al gioco e

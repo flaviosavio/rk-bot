@@ -1,4 +1,4 @@
-"""Bot Discord per Renaissance Kingdoms: !posizione <nome>."""
+"""Bot Discord per Renaissance Kingdoms: !posizione e !profilo."""
 
 import asyncio
 import logging
@@ -22,6 +22,30 @@ STATUS = {
     "Knast": "In prigione",
     "Tot": "Morto",
     "Abwesend": "Assente",
+}
+JOBS = {
+    "Bildhauer": "Scultore",
+    "Bäcker": "Fornaio",
+    "Fleischer": "Macellaio",
+    "Gärtner": "Giardiniere",
+    "Müller": "Mugnaio",
+    "Schmied": "Fabbro",
+    "Schneider": "Sarto",
+    "Zimmermann": "Falegname",
+}
+FIELDS = {
+    "Gemüsegarten": "Orto",
+    "Kuhzucht": "Allevamento di mucche",
+    "Maisfeld": "Campo di mais",
+    "Schafzucht": "Allevamento di pecore",
+    "Schweinezucht": "Allevamento di maiali",
+    "Weizenfeld": "Campo di grano",
+}
+STUDIES = {
+    "Armee": "Esercito",
+    "Kirche": "Chiesa",
+    "Medizin": "Medicina",
+    "Staat": "Stato",
 }
 # Spazi e % hanno un significato speciale nella ricerca del sito.
 VALID_NAME = re.compile(r"[^\s%`]{2,50}")
@@ -53,6 +77,29 @@ def format_position(person, sighting):
     return f"{_header(person)}\n```\n" + "\n".join(lines) + "\n```"
 
 
+def format_profile(person, stats):
+    rows = [
+        ("Nome", person.name),
+        ("Nomi precedenti", ", ".join(person.former_names)),
+        ("Creato il", person.created),
+        ("Residenza", person.town),
+        ("Principato", person.province),
+        ("Regno", person.kingdom),
+    ]
+    if stats:
+        rows += [
+            ("Livello", stats.level),
+            ("Mestiere", JOBS.get(stats.job, stats.job)),
+            ("Campi", ", ".join(FIELDS.get(f, f) for f in stats.fields)),
+            ("Studi", STUDIES.get(stats.studies, stats.studies)),
+            ("Stato", STATUS.get(stats.status, stats.status)),
+            ("Dati della città", stats.updated),
+        ]
+    lines = "\n".join(f"{label}: {value}" for label, value in rows if value)
+    note = "" if stats else "\nStatistiche non disponibili per questo personaggio."
+    return f"{_header(person)}\n```\n{lines}\n```{note}"
+
+
 def format_not_found(name, result):
     text = f"Nessun personaggio di nome `{name}` su RK-Tools."
     if result.truncated:
@@ -63,18 +110,30 @@ def format_not_found(name, result):
     return text
 
 
-async def position_reply(session, name):
+async def _reply(session, name, command, fetch, render):
     if not VALID_NAME.fullmatch(name):
-        return "Scrivi un solo nome, per esempio `!posizione Mahya`."
+        return f"Scrivi un solo nome, per esempio `!{command} Mahya`."
     try:
         result = await ryence.find_person(session, name)
         if result.person is None:
             return format_not_found(name, result)
-        sighting = await ryence.last_sighting(session, result.person)
+        data = await fetch(session, result.person)
     except ryence.RyenceError as error:
         log.warning("Ricerca di %r fallita: %s", name, error)
         return "RK-Tools non risponde o è cambiato. Riprova più tardi."
-    return format_position(result.person, sighting)
+    return render(result.person, data)
+
+
+async def position_reply(session, name):
+    return await _reply(
+        session, name, "posizione", ryence.last_sighting, format_position
+    )
+
+
+async def profile_reply(session, name):
+    return await _reply(
+        session, name, "profilo", ryence.resident_stats, format_profile
+    )
 
 
 def channel_matches(channel, wanted):
@@ -113,6 +172,7 @@ class RKBot(commands.Bot):
         self.http_session = None
         self.add_check(lambda ctx: channel_matches(ctx.channel, self.channel))
         self.add_command(posizione)
+        self.add_command(profilo)
 
     async def setup_hook(self):
         self.http_session = aiohttp.ClientSession(
@@ -201,6 +261,15 @@ async def posizione(ctx, *, nome=""):
     """Ultimo avvistamento di un personaggio."""
     async with ctx.typing():
         reply = await position_reply(ctx.bot.http_session, nome.strip())
+    await ctx.send(reply, suppress_embeds=True)
+
+
+@commands.command()
+@commands.cooldown(3, 15)
+async def profilo(ctx, *, nome=""):
+    """Statistiche di un personaggio."""
+    async with ctx.typing():
+        reply = await profile_reply(ctx.bot.http_session, nome.strip())
     await ctx.send(reply, suppress_embeds=True)
 
 

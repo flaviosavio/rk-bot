@@ -1,11 +1,12 @@
-"""Lettura degli avvistamenti dei personaggi da RK-Tools (ryence.de)."""
+"""Lettura dei dati pubblici dei personaggi da RK-Tools (ryence.de)."""
 
+import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
 import aiohttp
 
-BASE_URL = "https://www.ryence.de/RK/evaluation/person/"
+BASE_URL = "https://www.ryence.de/RK/evaluation/"
 MAX_RESULTS = 50  # il sito tronca l'elenco delle persone trovate
 
 
@@ -17,10 +18,12 @@ class RyenceError(Exception):
 class Person:
     id: str
     name: str
+    created: str
     former_names: tuple
     town: str
     province: str
     kingdom: str
+    kingdom_name: str
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,16 @@ class Sighting:
     province: str
     kingdom: str
     status: str
+
+
+@dataclass(frozen=True)
+class Stats:
+    job: str
+    fields: tuple
+    level: str
+    studies: str
+    status: str
+    updated: str  # ultimo caricamento dei dati della città
 
 
 @dataclass(frozen=True)
@@ -107,12 +120,14 @@ def parse_people(html):
         Person(
             id=row[0].value,
             name=row[1].clean,
+            created=row[2].clean,
             former_names=tuple(
                 n.strip() for n in row[3].clean.split(",") if n.strip()
             ),
             town=row[5].clean,
             province=row[6].full,
             kingdom=row[7].clean,
+            kingdom_name=row[7].full,
         )
         for row in _rows(html, "selectiontable", 8)
     ]
@@ -130,6 +145,26 @@ def parse_sightings(html):
         for row in _rows(html, "sightingstable", 6)
     ]
     return sorted(sightings, key=lambda s: s.date, reverse=True)
+
+
+def parse_stats(html, name):
+    """Le statistiche di un residente, None se non è nell'elenco."""
+    updated = re.search(
+        r"Letzte Einspielung.*?(\d{4}-\d\d-\d\d|</tr>)", html, re.DOTALL
+    )
+    date = updated.group(1) if updated else ""
+    for row in _rows(html, "datatable", 8):
+        # La cella è "Nome" oppure "Nome (nome precedente)".
+        if row[0].clean.split(" ")[0].casefold() == name.casefold():
+            return Stats(
+                job=row[1].clean,
+                fields=tuple(c.clean for c in row[2:4] if c.clean),
+                level=row[4].clean,
+                studies=row[5].clean,
+                status=row[6].clean,
+                updated="" if date == "</tr>" else date,
+            )
+    return None
 
 
 def pick_person(people, name):
@@ -164,14 +199,28 @@ async def _post(session, page, data):
 
 async def find_person(session, name):
     html = await _post(
-        session, "person_browser.php", {"pname": name, "pSelectedIds": ""}
+        session, "person/person_browser.php", {"pname": name, "pSelectedIds": ""}
     )
     return pick_person(parse_people(html), name)
 
 
 async def last_sighting(session, person):
     html = await _post(
-        session, "person_overview.php", {"pSelectedIds": person.id}
+        session, "person/person_overview.php", {"pSelectedIds": person.id}
     )
     sightings = parse_sightings(html)
     return sightings[0] if sightings else None
+
+
+async def resident_stats(session, person):
+    html = await _post(
+        session,
+        "overview_residents.php",
+        {
+            "KoenigreichName": person.kingdom_name,
+            "ProvinzName": person.province,
+            "StadtName": person.town,
+            "FORM_SENT": "Aktualisieren",
+        },
+    )
+    return parse_stats(html, person.name)
