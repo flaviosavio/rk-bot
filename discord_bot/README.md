@@ -25,25 +25,21 @@ Serve Python 3.10 o successivo.
 2. In **OAuth2 > URL Generator** scegli `bot` e i permessi **View Channels** e
    **Send Messages**, poi apri il link per invitarlo nel tuo server. Se il
    canale è privato, aggiungi il bot anche ai permessi del canale.
-3. In Discord attiva **Impostazioni > Avanzate > Modalità sviluppatore**, poi
-   clic destro sul canale e **Copia ID canale**. Il bot risponde solo lì.
-4. Da questa cartella:
+3. Avvia il bot:
 
-   Windows (PowerShell):
+   **Windows:** doppio clic su `avvia.bat`. La prima volta installa ciò che
+   serve, poi chiede il token. Risponde nel canale `Test`: per cambiarlo,
+   modifica la riga `DISCORD_CHANNEL` nel file.
 
-   ```powershell
-   py -m pip install -r requirements.txt
-   $env:DISCORD_TOKEN = "il-tuo-token"
-   $env:DISCORD_CHANNEL_ID = "id-del-canale"
-   py bot.py
-   ```
-
-   Linux o macOS:
+   **Linux o macOS**, da questa cartella:
 
    ```sh
    python3 -m pip install -r requirements.txt
-   DISCORD_TOKEN="il-tuo-token" DISCORD_CHANNEL_ID="id-del-canale" python3 bot.py
+   DISCORD_CHANNEL="Test" python3 bot.py
    ```
+
+`DISCORD_CHANNEL` accetta il nome del canale o il suo ID; il bot risponde solo
+lì. Il token si può passare anche con la variabile `DISCORD_TOKEN`.
 
 Il bot risponde finché il programma resta aperto.
 

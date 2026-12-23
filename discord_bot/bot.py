@@ -1,5 +1,6 @@
 """Bot Discord per Renaissance Kingdoms: !posizione <nome>."""
 
+import getpass
 import logging
 import os
 import re
@@ -71,8 +72,15 @@ async def position_reply(session, name):
     return format_position(result.person, sighting)
 
 
+def channel_matches(channel, wanted):
+    """Il canale si indica con l'ID o con il nome, per esempio Test."""
+    if wanted.isdecimal():
+        return channel.id == int(wanted)
+    return (getattr(channel, "name", None) or "").casefold() == wanted.casefold()
+
+
 class RKBot(commands.Bot):
-    def __init__(self, channel_id):
+    def __init__(self, channel):
         intents = discord.Intents.default()
         intents.message_content = True
         super().__init__(
@@ -81,9 +89,9 @@ class RKBot(commands.Bot):
             help_command=None,
             allowed_mentions=discord.AllowedMentions.none(),
         )
-        self.channel_id = channel_id
+        self.channel = channel
         self.http_session = None
-        self.add_check(lambda ctx: ctx.channel.id == self.channel_id)
+        self.add_check(lambda ctx: channel_matches(ctx.channel, self.channel))
         self.add_command(posizione)
 
     async def setup_hook(self):
@@ -98,6 +106,20 @@ class RKBot(commands.Bot):
 
     async def on_ready(self):
         log.info("Connesso come %s", self.user)
+        found = [
+            f"#{channel.name} ({guild.name})"
+            for guild in self.guilds
+            for channel in guild.text_channels
+            if channel_matches(channel, self.channel)
+        ]
+        if found:
+            log.info("Rispondo in: %s", ", ".join(found))
+        else:
+            log.warning(
+                "Canale %r non trovato: invita il bot nel server e, se il "
+                "canale è privato, aggiungilo ai suoi permessi.",
+                self.channel,
+            )
 
     async def on_command_error(self, ctx, error):
         if isinstance(error, (commands.CommandNotFound, commands.CheckFailure)):
@@ -118,11 +140,18 @@ async def posizione(ctx, *, nome=""):
 
 
 def main():
-    token = os.environ.get("DISCORD_TOKEN")
-    channel_id = os.environ.get("DISCORD_CHANNEL_ID", "")
-    if not token or not channel_id.isdecimal():
-        sys.exit("Imposta DISCORD_TOKEN e DISCORD_CHANNEL_ID (vedi README.md).")
-    RKBot(int(channel_id)).run(token, root_logger=True)
+    channel = os.environ.get("DISCORD_CHANNEL", "").strip().lstrip("#")
+    if not channel:
+        sys.exit("Imposta DISCORD_CHANNEL con il nome o l'ID del canale.")
+    token = os.environ.get("DISCORD_TOKEN") or getpass.getpass(
+        "Incolla il token e premi Invio (non si vede mentre lo incolli): "
+    )
+    try:
+        RKBot(channel).run(token.strip(), root_logger=True)
+    except discord.LoginFailure:
+        sys.exit("Discord ha rifiutato il token: generane uno nuovo e riprova.")
+    except discord.PrivilegedIntentsRequired:
+        sys.exit("Attiva Message Content Intent nella pagina Bot del portale.")
 
 
 if __name__ == "__main__":

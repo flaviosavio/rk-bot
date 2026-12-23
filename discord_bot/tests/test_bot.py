@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 import bot
@@ -96,6 +97,18 @@ class PositionTest(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("rk-discord", "WARNING"):
             text = await self.reply("Mahya", "<html>Wartung</html>")
         self.assertIn("non risponde o è cambiato", text)
+
+
+class ChannelTest(unittest.TestCase):
+    def test_channel_by_name_or_id(self):
+        channel = SimpleNamespace(id=42, name="test")
+        for wanted in ("Test", "test", "42"):
+            self.assertTrue(bot.channel_matches(channel, wanted))
+        for wanted in ("testo", "43"):
+            self.assertFalse(bot.channel_matches(channel, wanted))
+
+    def test_direct_messages_have_no_name(self):
+        self.assertFalse(bot.channel_matches(SimpleNamespace(id=1), "Test"))
 
 
 if __name__ == "__main__":
