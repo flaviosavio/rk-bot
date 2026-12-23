@@ -26,8 +26,8 @@ Serve Python 3.10 o successivo.
    crea un'applicazione. Nella pagina **Bot** attiva **Message Content Intent**
    e genera il token. Il token è una password: non condividerlo e non
    salvarlo nel repository.
-2. In **OAuth2 > URL Generator** scegli `bot` e i permessi **View Channels** e
-   **Send Messages**, poi apri il link per invitarlo nel tuo server. Se il
+2. In **OAuth2 > URL Generator** scegli `bot` e i permessi **View Channels**,
+   **Send Messages** ed **Embed Links**, poi apri il link per invitarlo nel tuo server. Se il
    canale è privato, aggiungi il bot anche ai permessi del canale.
 3. Avvia il bot:
 

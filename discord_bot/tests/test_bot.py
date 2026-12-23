@@ -115,52 +115,69 @@ def residents_page(*rows, updated="2026-12-22 22:30"):
 
 
 class ProfileTest(unittest.IsolatedAsyncioTestCase):
-    async def reply(self, *pages):
-        with mock.patch.object(
-            ryence, "_post", mock.AsyncMock(side_effect=pages)
-        ) as self.post:
+    async def reply(self, people, residents, sightings=sightings_page()):
+        pages = {
+            "person/person_browser.php": people,
+            "overview_residents.php": residents,
+            "person/person_overview.php": sightings,
+        }
+        self.queries = {}
+
+        async def post(session, page, data):
+            self.queries[page] = data
+            return pages[page]
+
+        with mock.patch.object(ryence, "_post", post):
             return await bot.profile_reply(None, "Mahya")
 
-    async def test_profile(self):
-        text = await self.reply(
+    async def test_same_layout_as_old_bot(self):
+        embed = await self.reply(
             people_page(person_row(2, "Mahya", "vecchia")),
             residents_page(
                 ("Altra", "", "", "", "10", "", "", ""),
                 (
                     '<a href="http://x/">Mahya</a> (vecchia)',
                     *("Bäcker", "Weizenfeld", "Maisfeld", "573", "Staat"),
-                    *("Kloster", "Anwesend"),
+                    *("", "Anwesend"),
                 ),
             ),
+            sightings_page(("2021-07-09", "Guastalla", "")),
         )
+        self.assertEqual(embed.title, "Mahya")
+        self.assertTrue(embed.url.endswith("FichePersonnage.php?login=Mahya"))
         self.assertEqual(
-            text,
-            "**Link**: https://www.renaissancekingdoms.com/"
-            "FichePersonnage.php?login=Mahya\n```\nNome: Mahya\n"
-            "Nomi precedenti: vecchia\nCreato il: 2007-10-02\n"
-            "Residenza: Guastalla\nPrincipato: Ducato di Modena\nRegno: SRING\n"
-            "Livello: 573\nMestiere: Fornaio\n"
-            "Campi: Campo di grano, Campo di mais\nStudi: Stato\n"
-            "Stato: In convento\nDati della città: 2026-12-22\n```",
+            embed.description,
+            "Nomi precedenti: vecchia\nStatus: Attivo\nLivello: 573\n"
+            "Mestiere: Fornaio\nCampi: Campo di grano, Campo di mais\n"
+            "Studi: Stato\n"
+            "Residenza: Guastalla, Ducato di Modena, Sacrum Romanorum Imperium\n"
+            "Dati della città: 22 Dicembre 2026",
         )
-        query = self.post.call_args.args[2]
-        self.assertEqual(query["KoenigreichName"], "Sacrum Romanorum Imperium")
+        self.assertEqual(embed.footer.text, "Ultimo avvistamento: 09 Luglio 2021")
+        self.assertEqual(
+            self.queries["overview_residents.php"]["KoenigreichName"],
+            "Sacrum Romanorum Imperium",
+        )
+        self.assertIn("Livello: 573", bot.embed_as_text(embed))
 
     async def test_city_never_uploaded_has_no_date(self):
-        text = await self.reply(
+        embed = await self.reply(
             people_page(person_row(2, "Mahya")),
-            residents_page(("Mahya", *[""] * 3, "10", *[""] * 3), updated="-"),
+            residents_page(
+                ("Mahya", *[""] * 3, "10", "", "Kloster", ""), updated="-"
+            ),
         )
-        self.assertIn("Livello: 10", text)
-        self.assertNotIn("Dati della città", text)
-        self.assertNotIn("Mestiere", text)
+        self.assertIn("Status: In convento", embed.description)
+        self.assertNotIn("Dati della città", embed.description)
+        self.assertNotIn("Mestiere", embed.description)
+        self.assertEqual(embed.footer.text, "Ultimo avvistamento: nessuno")
 
     async def test_not_among_residents(self):
-        text = await self.reply(
+        embed = await self.reply(
             people_page(person_row(2, "Mahya")), residents_page()
         )
-        self.assertIn("Residenza: Guastalla", text)
-        self.assertIn("Statistiche non disponibili", text)
+        self.assertIn("Residenza: Guastalla", embed.description)
+        self.assertIn("Statistiche non disponibili", embed.description)
 
 
 class ChannelTest(unittest.TestCase):
@@ -245,7 +262,7 @@ class ChooseChannelTest(unittest.IsolatedAsyncioTestCase):
         await self.ready([])
         self.input.assert_not_called()
         self.assertIn("client_id=7", self.printed)
-        self.assertIn("permissions=3072", self.printed)
+        self.assertIn("permissions=19456", self.printed)
 
 
 if __name__ == "__main__":

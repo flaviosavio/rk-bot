@@ -50,13 +50,29 @@ STUDIES = {
 # Spazi e % hanno un significato speciale nella ricerca del sito.
 VALID_NAME = re.compile(r"[^\s%`]{2,50}")
 
-PERMISSIONS = discord.Permissions(view_channel=True, send_messages=True)
+PERMISSIONS = discord.Permissions(
+    view_channel=True, send_messages=True, embed_links=True
+)
+
+MONTHS = (
+    "Gennaio Febbraio Marzo Aprile Maggio Giugno Luglio Agosto Settembre "
+    "Ottobre Novembre Dicembre"
+).split()
 
 log = logging.getLogger("rk-discord")
 
 
+def _profile_url(person):
+    return PROFILE_URL + quote(person.name)
+
+
 def _header(person):
-    return f"**Link**: {PROFILE_URL}{quote(person.name)}"
+    return f"**Link**: {_profile_url(person)}"
+
+
+def italian_date(date):
+    year, month, day = date.split("-")
+    return f"{day} {MONTHS[int(month) - 1]} {year}"
 
 
 def format_position(person, sighting):
@@ -77,27 +93,47 @@ def format_position(person, sighting):
     return f"{_header(person)}\n```\n" + "\n".join(lines) + "\n```"
 
 
-def format_profile(person, stats):
-    rows = [
-        ("Nome", person.name),
-        ("Nomi precedenti", ", ".join(person.former_names)),
-        ("Creato il", person.created),
-        ("Residenza", person.town),
-        ("Principato", person.province),
-        ("Regno", person.kingdom),
-    ]
+async def fetch_profile(session, person):
+    return await asyncio.gather(
+        ryence.resident_stats(session, person),
+        ryence.last_sighting(session, person),
+    )
+
+
+def format_profile(person, data):
+    stats, sighting = data
+    rows = [("Nomi precedenti", ", ".join(person.former_names))]
     if stats:
         rows += [
+            ("Status", STATUS.get(stats.status, stats.status) or "Attivo"),
             ("Livello", stats.level),
             ("Mestiere", JOBS.get(stats.job, stats.job)),
             ("Campi", ", ".join(FIELDS.get(f, f) for f in stats.fields)),
             ("Studi", STUDIES.get(stats.studies, stats.studies)),
-            ("Stato", STATUS.get(stats.status, stats.status)),
-            ("Dati della città", stats.updated),
         ]
-    lines = "\n".join(f"{label}: {value}" for label, value in rows if value)
-    note = "" if stats else "\nStatistiche non disponibili per questo personaggio."
-    return f"{_header(person)}\n```\n{lines}\n```{note}"
+    # Per alcune province il regno ha lo stesso nome: non va ripetuto.
+    places = dict.fromkeys((person.town, person.province, person.kingdom_name))
+    rows.append(("Residenza", ", ".join(p for p in places if p)))
+    if stats and stats.updated:
+        rows.append(("Dati della città", italian_date(stats.updated)))
+    lines = [f"{label}: {value}" for label, value in rows if value]
+    if not stats:
+        lines.append("Statistiche non disponibili per questo personaggio.")
+    embed = discord.Embed(
+        title=discord.utils.escape_markdown(person.name),
+        url=_profile_url(person),
+        description=discord.utils.escape_markdown("\n".join(lines)),
+    )
+    seen = italian_date(sighting.date) if sighting else "nessuno"
+    embed.set_footer(text=f"Ultimo avvistamento: {seen}")
+    return embed
+
+
+def embed_as_text(embed):
+    """Per i canali dove il bot non può inserire riquadri."""
+    return (
+        f"**{embed.title}**\n{embed.url}\n{embed.description}\n{embed.footer.text}"
+    )
 
 
 def format_not_found(name, result):
@@ -132,7 +168,7 @@ async def position_reply(session, name):
 
 async def profile_reply(session, name):
     return await _reply(
-        session, name, "profilo", ryence.resident_stats, format_profile
+        session, name, "profilo", fetch_profile, format_profile
     )
 
 
@@ -270,6 +306,11 @@ async def profilo(ctx, *, nome=""):
     """Statistiche di un personaggio."""
     async with ctx.typing():
         reply = await profile_reply(ctx.bot.http_session, nome.strip())
+    if isinstance(reply, discord.Embed):
+        if ctx.channel.permissions_for(ctx.me).embed_links:
+            await ctx.send(embed=reply)
+            return
+        reply = embed_as_text(reply)
     await ctx.send(reply, suppress_embeds=True)
 
 
