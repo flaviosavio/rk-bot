@@ -3,12 +3,11 @@ import time
 import sys
 import market
 import gameplay
-import urllib
 import townhall
 
 from gamedata import *
 from gameurls import *
-from bs4 import BeautifulSoup
+from webpage import encode_form, parse_html, read_page
 from init import log
 
 
@@ -26,7 +25,7 @@ def get_field_object(char, number):
     if char.level == 0:
         return None
 
-    page = char.visit(myhome_url).read()
+    page = read_page(char.visit(myhome_url))
     s1 = "textePage["+str(number+1)+"]['Texte'] = '"
     s2 = "';"
     start = page.find(s1) + len(s1)
@@ -36,7 +35,7 @@ def get_field_object(char, number):
     if "Action.php?action=17" in text: #we don't have the land
         return None
 
-    m = re.search("(champ)(\d+)(.*gif)", text, re.IGNORECASE)
+    m = re.search(r"(champ)(\d+)(.*gif)", text, re.IGNORECASE)
     if m != None: #Its a field
         field_code = int(m.group(2))
         if field_code == 0: #No field. (Needs reset)
@@ -46,7 +45,7 @@ def get_field_object(char, number):
         if field_code == 2:
             return Corn(char, number)
         if field_code == 5:
-            print "PIGS RANCH!!"
+            print("PIGS RANCH!!")
             return None
         if field_code == 6:
             return Vegetable(char, number)
@@ -85,8 +84,8 @@ class Land(object):
         to supplied argument (field).
         """
         field_code = field_map[field]
-        self.char.visit(game_url + "Action.php?action=12&champ="+str(self.number-1), urllib.urlencode({"reinit":"Reset", "usage":"0"}))
-        self.char.visit(game_url + "Action.php?action=12&champ="+str(self.number-1), urllib.urlencode({"usage":str(field_code)}))
+        self.char.visit(game_url + "Action.php?action=12&champ="+str(self.number-1), encode_form({"reinit":"Reset", "usage":"0"}))
+        self.char.visit(game_url + "Action.php?action=12&champ="+str(self.number-1), encode_form({"usage":str(field_code)}))
         
 
 
@@ -114,7 +113,7 @@ class Field(Land):
         TEST - self.harvesting when we are harvesting are own field
         """
 
-        page = self.char.visit(myhome_url).read()
+        page = read_page(self.char.visit(myhome_url))
         s1 = "textePage["+str(self.number+1)+"]['Texte'] = '"
         s2 = "';"
         start = page.find(s1) + len(s1)
@@ -122,13 +121,13 @@ class Field(Land):
         text = page[start:end]
 
 
-        m = re.search("(\d+)(\s*/\s*)(\d+)", text)
+        m = re.search(r"(\d+)(\s*/\s*)(\d+)", text)
         self.day = int(m.group(1))
 
-        m = re.search("(Quality\s*:\s*)(\d+)%", text, re.IGNORECASE)
+        m = re.search(r"(Quality\s*:\s*)(\d+)%", text, re.IGNORECASE)
         self.quality = int(m.group(2))
 
-        m = re.search("your\s*job\s*offer", text, re.IGNORECASE)
+        m = re.search(r"your\s*job\s*offer", text, re.IGNORECASE)
         self.hiring = True if m != None else False
 
         self.harvesting = True if "FichePersonnage.php?login=" in text else False
@@ -149,13 +148,13 @@ class Field(Land):
                 self.char.logger.write(log() + " Don't have the necessary materials for hiring worker..QUIT HIRING\n")
                 return False
 
-            page = self.char.visit(myhome_url).read()
+            page = read_page(self.char.visit(myhome_url))
             s1 = "textePage["+str(self.number+1)+"]['Texte'] = '"
             s2 = "';"
             start = page.find(s1) + len(s1)
             end = page.find(s2, start)
             text = page[start:end]        
-            soup = BeautifulSoup(text)
+            soup = parse_html(text)
             
             carac =  soup.find("input", attrs={"name": "carac"})['value']
             actionChamp = soup.find("input", attrs={"name": "actionChamp"})['value']
@@ -170,7 +169,7 @@ class Field(Land):
 
 
             url = game_url + "Action.php?action=18&champ=" + str(self.number-1) 
-            self.char.visit(url, urllib.urlencode({'actionChamp':str(actionChamp), 'carac':str(carac),
+            self.char.visit(url, encode_form({'actionChamp':str(actionChamp), 'carac':str(carac),
                                               'embauche':str(embauche), 'salaire':str(wage),
                                               'qualification':str(stat)}))
             self.char.logger.write(log() + " Posted a job for hiring a worker to work on field " + str(self.number) + "\n")

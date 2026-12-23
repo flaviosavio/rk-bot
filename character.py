@@ -1,19 +1,17 @@
 from gameurls import *
-from bs4 import BeautifulSoup
+from webpage import encode_form, parse_html, read_page
 from gamedata import *
 from home import Home
 from init import log
 
 import fields
 
-import urllib
 import re
 import time
 import datetime
 import traceback
 import sys
-import urllib2
-import thread
+import _thread
 
 class Character():
     """
@@ -74,18 +72,18 @@ class Character():
         logged_in = False
         while logged_in == False:
             try:
-                response = self.br.open(loginform_url, data=urllib.urlencode({'login':self.name, 'password':self.password}), timeout=35)
+                response = self.br.open(loginform_url, data=encode_form({'login':self.name, 'password':self.password}), timeout=35)
                 if response.geturl() == loginfail_url:
                     self.logger.write(log() + "Wrong password\n")
-                    thread.exit()
+                    _thread.exit()
                 elif response.geturl() == game_url: #server under maint?
                     self.logger.write(log() + " Server maybe under maintainance\n")
                     time.sleep(120)
                 else:
                     logged_in = True
 
-            except SystemExit ,e:
-                thread.exit()
+            except SystemExit:
+                _thread.exit()
             except:
                 self.logger.write(log())
                 time.sleep(15)
@@ -220,11 +218,11 @@ class Character():
         - `activity_remaining`: minutes remaining for the activity. -1 if not applicable
         """
 
-        page = self.visit(my_url).read()
+        page = read_page(self.visit(my_url))
         s1 = "textePage[0]['Texte'] = '"
         start = page.find(s1) + len(s1)
         end = page.find("';", start)
-        soup = BeautifulSoup(page[start:end])
+        soup = parse_html(page[start:end])
         tags = soup.find_all('li')
         arr = []
         for tag in tags:
@@ -241,13 +239,13 @@ class Character():
         self.health = healthTable[re.sub(game_strings.scrape['health'], '', arr[2])]
 
 
-        soup = BeautifulSoup(page)
+        soup = parse_html(page)
         self.activity = soup.find('div', {'class':'elementActivite'}).text.lower().strip()
         self.activity = re.sub(game_strings.scrape['activity'], '', self.activity)
 
         
         self.activity_remaining = soup.find('div', {'class' : 'tempsRestant'}).text.strip()
-        m = re.search('\d+:\d+', self.activity_remaining)
+        m = re.search(r'\d+:\d+', self.activity_remaining)
 
         if m != None:
             arr =  m.group(0).split(':')
@@ -255,7 +253,7 @@ class Character():
         elif self.activity == game_strings.activity['none']:
             self.activity_remaining = 0
         else: #Non Desync activity
-            self.activity_remaining = int(self.get_seconds_till_reset()/60)
+            self.activity_remaining = self.get_seconds_till_reset()//60
 
 
 
@@ -267,21 +265,21 @@ class Character():
         s1 = "textePage[1]['Texte'] = '"
         s2 = "textePage[2] = new"
 
-        page = self.visit(my_url).read()
+        page = read_page(self.visit(my_url))
 
         start = page.find(s1)
         end = page.find(s2)
         end = page.rfind("'",start,end)
         start+=len(s1)
-        soup = BeautifulSoup(page[start:end])
+        soup = parse_html(page[start:end])
 
-        m = re.search("(\d+)(\s*/\s*)(\d+)", soup.text)
+        m = re.search(r"(\d+)(\s*/\s*)(\d+)", soup.text)
         self.load = int(m.group(1))
         self.maxload = int(m.group(3))
 
         self.inventory = [0] * 390
         self.money = soup.find('div', {'id' : 'Item10'}).text
-        m = re.search('\d+.\d+', self.money)
+        m = re.search(r'\d+.\d+', self.money)
         self.money = float(re.sub(",",".",m.group(0)))
 
         no_of_items = soup.find_all('div', {'class' : 'inventaire_contenu_01_nbre'})
@@ -300,8 +298,8 @@ class Character():
         """
 
         response = self.visit(my_url)
-        page = response.read()
-        soup = BeautifulSoup(page)
+        page = read_page(response)
+        soup = parse_html(page)
         rows = soup.find_all('tr', {'class' : 'tr_perso'})
 
         arr = rows[0].td.text.split(" ")
@@ -330,7 +328,7 @@ class Character():
         for key in self.tools.keys():
             self.tools[key] = False
 
-        page = self.visit(my_url).read()
+        page = read_page(self.visit(my_url))
         s1 = "textePage[0]['Texte'] = '"
         start = page.find(s1) + len(s1)
         end = page.find("';", start)
@@ -443,7 +441,7 @@ class Character():
             raise ValueError("Invalid price. Change must be a multiple of 5 " + str(price))
 
         sale_url = game_url+"Action.php?action=10&type=" + str(item_map[item]) + "&IDParametre=0"
-        self.br.open(sale_url, urllib.urlencode({'centimes':str(change), 'submit':'OK', 'prix':str(integer), 
+        self.br.open(sale_url, encode_form({'centimes':str(change), 'submit':'OK', 'prix':str(integer), 
                                                 'quantite':str(quantity), 'destination':'vendreMarche' }))
         self.inventory[item_map[item]] -= quantity
 
@@ -464,7 +462,7 @@ class Character():
             item = item_map[item] #get the item code
 
         self.update_inventory()
-        if  (item and self.inventory[item] < quantity) or (~item and self.money < quantity):
+        if (self.inventory[item] if item else self.money) < quantity:
             raise ValueError("Item not available in sufficient quantity. item: " + str(item) + " quantity: " + str(quantity))
 
         if quantity == -1:
@@ -473,13 +471,13 @@ class Character():
         transfer_url = game_url + "Action.php?action=69&type=" + str(item)+ "&IDParametre=0"
         if item == 0: #if its money we are transfering
             self.money -= quantity
-            post =  urllib.urlencode({'destination':'transfererPropriete', 'submit':'OK', 'quantite':'100'})
+            post =  encode_form({'destination':'transfererPropriete', 'submit':'OK', 'quantite':'100'})
             while quantity > 100:
                 self.br.open(transfer_url, post)
                 quantity-=100
 
-        self.br.open(transfer_url, urllib.urlencode({'destination':'transfererPropriete', 'submit':'OK', 
-                                                    'quantite':str(quantity) }))
+        self.br.open(transfer_url, encode_form({'destination':'transfererPropriete', 'submit':'OK', 
+                                                    'quantite':str(round(quantity, 2)) }))
         self.update_inventory()
         self.home.update_inventory()
 
@@ -494,16 +492,16 @@ class Character():
         - `field`: The field you want. None if you want to be a vagrant
         """
 
-        soup = BeautifulSoup(self.visit(town_url).read())
+        soup = parse_html(read_page(self.visit(town_url)))
         level_up_url  = town_url if "ville" in soup.title.text.lower() else province_url
-        page = self.visit(level_up_url).read()
+        page = read_page(self.visit(level_up_url))
         if type(field) is str:
             field = field_map[field]
         if "?action=16" in page:
             if field == None:
-                self.visit(game_url+"Action.php?action=16", urllib.urlencode({'niveau':'1', 'passage':'become a vagrant', 'usage':'99'}))
+                self.visit(game_url+"Action.php?action=16", encode_form({'niveau':'1', 'passage':'become a vagrant', 'usage':'99'}))
             else:
-                self.visit(game_url+"Action.php?action=16", urllib.urlencode({'niveau':'1', 'passage':'Level up 1', 'usage':str(field)}))
+                self.visit(game_url+"Action.php?action=16", encode_form({'niveau':'1', 'passage':'Level up 1', 'usage':str(field)}))
 
 
 
@@ -536,12 +534,12 @@ class Character():
             return
         old = int(self.money)
         money = min(min(50, money), old)
-        res = self.visit(donate_to_town_url, urllib.urlencode({'somme':str(money)})).read()
+        res = read_page(self.visit(donate_to_town_url, encode_form({'somme':str(money)})))
         self.update_inventory()
         if old > int(self.money):
             self.logger.write(log() + " Donated "  + str(money) + " to the calpulli/townhall\n")
         else:
-            self.logger.write(log() + " " +  BeautifulSoup(res).find("div", {"class":"pseudopopup"}).text + "\n")
+            self.logger.write(log() + " " +  parse_html(res).find("div", {"class":"pseudopopup"}).text + "\n")
 
 
 
@@ -557,12 +555,12 @@ class Character():
             return
         old = int(self.money)
         money = min(min(50, money), old)
-        res = self.visit(donate_to_province_url, urllib.urlencode({'somme':str(money)}))
+        res = read_page(self.visit(donate_to_province_url, encode_form({'somme':str(money)})))
         self.update_inventory()
         if old > int(self.money):
             self.logger.write(log() + " Donated "  + str(money) + " to the province/county\n")
         else:
-            self.logger.write(log() + " " + BeautifulSoup(res).find("div", {"class":"pseudopopup"}).text + "\n")
+            self.logger.write(log() + " " + parse_html(res).find("div", {"class":"pseudopopup"}).text + "\n")
 
 
 
@@ -572,21 +570,21 @@ class Character():
         Arguments:
         - `self`:
         """
-        page = self.visit(my_url).read()
+        page = read_page(self.visit(my_url))
         s1 = "textePage[2]['Texte'] = '"
         s2 = "';"
         start  = page.find(s1)
         end = page.find(s2, start)
-        soup = BeautifulSoup(page[start:end])
+        soup = parse_html(page[start:end])
         mails = soup.find_all("li")
         self.logger.write(log() + " Mails for " + self.name + "\n")
         for mail in mails:
             a = mail.find("a")
             if a != None:
                 mail.a.extract()
-                self.logger.write(a.text.encode('ascii','ignore') + " [" + mail.text.encode('ascii', 'ignore').strip() + "]\n")
+                self.logger.write(a.text.encode('ascii','ignore').decode('ascii') + " [" + mail.text.encode('ascii', 'ignore').decode('ascii').strip() + "]\n")
             else:
-                self.logger.write(mail.text.encode('ascii', 'ignore')+"\n")
+                self.logger.write(mail.text.encode('ascii', 'ignore').decode('ascii')+"\n")
 
 
 
@@ -598,7 +596,7 @@ class Character():
 
         group_type = 'arme' if group_type == "armed" else 'simple'
         admission = 'ouvert' if admission == "free" else 'demande'
-        self.visit(game_url+"Action.php?action=86", urllib.urlencode({'Type':group_type,
+        self.visit(game_url+"Action.php?action=86", encode_form({'Type':group_type,
                                                                       'NombreMax':str(size), 'Admission':admission}))
         
     def leave_group(self):
