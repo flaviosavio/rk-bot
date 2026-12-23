@@ -462,7 +462,7 @@ class Character():
             item = item_map[item] #get the item code
 
         self.update_inventory()
-        if  (item and self.inventory[item] < quantity) or (~item and self.money < quantity):
+        if (self.inventory[item] if item else self.money) < quantity:
             raise ValueError("Item not available in sufficient quantity. item: " + str(item) + " quantity: " + str(quantity))
 
         if quantity == -1:

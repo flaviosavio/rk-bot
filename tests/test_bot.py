@@ -123,6 +123,13 @@ class TransferTest(BotTest):
         char.home.transfer_to_char("corn", 4)
         self.assertEqual(self.amounts(), ["2", "4"])
 
+    def test_more_items_than_coins(self):
+        self.game.money = self.game.home_money = "1,50"
+        char = self.character()
+        char.transfer_to_home("corn", 3)
+        char.home.transfer_to_char("corn", 4)
+        self.assertEqual(self.amounts(), ["3", "4"])
+
     def test_more_than_available(self):
         char = self.character()
         for transfer in (char.transfer_to_home, char.home.transfer_to_char):

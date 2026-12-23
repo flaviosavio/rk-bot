@@ -75,7 +75,7 @@ class Home():
                 raise ValueError("Item not in db")
             item = item_map[item]
 
-        if (item and self.inventory[item] < quantity) or (~item and self.money < quantity):
+        if (self.inventory[item] if item else self.money) < quantity:
             raise ValueError("Item not available in sufficient quantity")
 
         if quantity == -1:
