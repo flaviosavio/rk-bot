@@ -128,7 +128,8 @@ class ProfileTest(unittest.IsolatedAsyncioTestCase):
             return pages[page]
 
         with mock.patch.object(ryence, "_post", post):
-            return await bot.profile_reply(None, "Mahya")
+            self.text, embed = await bot.profile_reply(None, "Mahya")
+            return embed
 
     async def test_same_layout_as_old_bot(self):
         embed = await self.reply(
@@ -158,6 +159,7 @@ class ProfileTest(unittest.IsolatedAsyncioTestCase):
             self.queries["overview_residents.php"]["KoenigreichName"],
             "Sacrum Romanorum Imperium",
         )
+        self.assertEqual(self.text, f"**Link**: {embed.url}")
         self.assertIn("Livello: 573", bot.embed_as_text(embed))
 
     async def test_city_never_uploaded_has_no_date(self):
@@ -178,6 +180,28 @@ class ProfileTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIn("Residenza: Guastalla", embed.description)
         self.assertIn("Statistiche non disponibili", embed.description)
+
+    async def test_link_is_shown_without_data(self):
+        for page in (people_page(), "<html>Wartung</html>"):
+            with mock.patch.object(bot.log, "warning"):
+                self.assertIsNone(await self.reply(page, ""))
+            self.assertIn("FichePersonnage.php?login=Mahya\n", self.text)
+
+    async def test_command_sends_link_and_embed(self):
+        for allowed in (True, False):
+            ctx = mock.MagicMock()
+            ctx.send = mock.AsyncMock()
+            ctx.channel.permissions_for.return_value.embed_links = allowed
+            embed = bot.discord.Embed(title="Mahya", description="Livello: 1")
+            reply = mock.AsyncMock(return_value=("**Link**: https://x/y", embed))
+            with mock.patch.object(bot, "profile_reply", reply):
+                await bot.profilo.callback(ctx, nome="Mahya")
+            text = ctx.send.call_args.args[0]
+            if allowed:
+                self.assertEqual(text, "**Link**: <https://x/y>")
+                self.assertIs(ctx.send.call_args.kwargs["embed"], embed)
+            else:
+                self.assertIn("Livello: 1", text)
 
 
 class ChannelTest(unittest.TestCase):

@@ -62,12 +62,8 @@ MONTHS = (
 log = logging.getLogger("rk-discord")
 
 
-def _profile_url(person):
-    return PROFILE_URL + quote(person.name)
-
-
-def _header(person):
-    return f"**Link**: {_profile_url(person)}"
+def profile_link(name):
+    return f"**Link**: {PROFILE_URL}{quote(name)}"
 
 
 def italian_date(date):
@@ -78,7 +74,7 @@ def italian_date(date):
 def format_position(person, sighting):
     if sighting is None:
         return (
-            f"{_header(person)}\nNessun avvistamento registrato.\n"
+            f"{profile_link(person.name)}\nNessun avvistamento registrato.\n"
             f"```\nResidenza: {person.town}\nPrincipato: {person.province}\n"
             f"Regno: {person.kingdom}\n```"
         )
@@ -90,7 +86,7 @@ def format_position(person, sighting):
     ]
     if sighting.status:
         lines.append(f"Stato: {STATUS.get(sighting.status, sighting.status)}")
-    return f"{_header(person)}\n```\n" + "\n".join(lines) + "\n```"
+    return f"{profile_link(person.name)}\n```\n" + "\n".join(lines) + "\n```"
 
 
 async def fetch_profile(session, person):
@@ -121,7 +117,7 @@ def format_profile(person, data):
         lines.append("Statistiche non disponibili per questo personaggio.")
     embed = discord.Embed(
         title=discord.utils.escape_markdown(person.name),
-        url=_profile_url(person),
+        url=PROFILE_URL + quote(person.name),
         description=discord.utils.escape_markdown("\n".join(lines)),
     )
     seen = italian_date(sighting.date) if sighting else "nessuno"
@@ -131,9 +127,7 @@ def format_profile(person, data):
 
 def embed_as_text(embed):
     """Per i canali dove il bot non può inserire riquadri."""
-    return (
-        f"**{embed.title}**\n{embed.url}\n{embed.description}\n{embed.footer.text}"
-    )
+    return f"**{embed.title}**\n{embed.description}\n{embed.footer.text}"
 
 
 def format_not_found(name, result):
@@ -167,9 +161,15 @@ async def position_reply(session, name):
 
 
 async def profile_reply(session, name):
-    return await _reply(
+    """Testo e riquadro: il link c'è sempre, anche se RK-Tools non ha dati."""
+    reply = await _reply(
         session, name, "profilo", fetch_profile, format_profile
     )
+    if isinstance(reply, discord.Embed):
+        return f"**Link**: {reply.url}", reply
+    if VALID_NAME.fullmatch(name):
+        reply = f"{profile_link(name)}\n{reply}"
+    return reply, None
 
 
 def channel_matches(channel, wanted):
@@ -305,13 +305,14 @@ async def posizione(ctx, *, nome=""):
 async def profilo(ctx, *, nome=""):
     """Statistiche di un personaggio."""
     async with ctx.typing():
-        reply = await profile_reply(ctx.bot.http_session, nome.strip())
-    if isinstance(reply, discord.Embed):
-        if ctx.channel.permissions_for(ctx.me).embed_links:
-            await ctx.send(embed=reply)
-            return
-        reply = embed_as_text(reply)
-    await ctx.send(reply, suppress_embeds=True)
+        text, embed = await profile_reply(ctx.bot.http_session, nome.strip())
+    if embed and ctx.channel.permissions_for(ctx.me).embed_links:
+        # Tra < > il link resta cliccabile ma senza anteprima.
+        await ctx.send(re.sub(r"(https\S+)", r"<\1>", text), embed=embed)
+        return
+    if embed:
+        text = f"{text}\n{embed_as_text(embed)}"
+    await ctx.send(text, suppress_embeds=True)
 
 
 def read_token():

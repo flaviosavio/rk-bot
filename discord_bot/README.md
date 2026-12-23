@@ -11,7 +11,9 @@ Regno: SRING
 ```
 
 `!profilo <nome>` mostra il link alla scheda e le statistiche pubblicate dallo
-stesso sito: residenza, livello, mestiere, campi, studi e stato. "Dati della
+stesso sito: residenza, livello, mestiere, campi, studi e stato. Il link compare
+anche quando il sito non ha dati su quel nome; la scheda si apre a chi è
+collegato al gioco. "Dati della
 città" è la data dell'ultimo caricamento per la città di residenza.
 
 La data dice quanto è recente l'informazione: il sito conosce solo gli
