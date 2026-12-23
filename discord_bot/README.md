@@ -32,7 +32,7 @@ regno e provincia hanno lo stesso nome, per la seconda si scrive
 `!percorso Milano - La Spezia` calcola i giorni di viaggio via terra tra due
 città e mostra quelle attraversate, con le strade e le regole del
 [calcolatore di kralstvata.com](https://kralstvata.com/?t=pathfind): due caselle
-al giorno, tre pagando gli dei. Vale anche `!percorso da Milano a La Spezia`. Se
+al giorno, tre con Nobiltà di spada. Vale anche `!percorso da Milano a La Spezia`. Se
 i percorsi più brevi sono più di uno, mostra quello che tocca più città. Non
 calcola i viaggi in nave.
 

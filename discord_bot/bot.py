@@ -268,7 +268,7 @@ def format_route(start, end, route):
         return embed
     lines = [
         f"**{day_count(travel.days(route.steps))}** di viaggio, "
-        f"{day_count(travel.days(route.steps, paying=True))} pagando gli dei.",
+        f"{day_count(travel.days(route.steps, paying=True))} con Nobiltà di spada.",
         f"Caselle: {route.steps}",
         "",
         "**Città lungo la strada**",

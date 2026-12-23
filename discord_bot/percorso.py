@@ -91,7 +91,7 @@ class Route:
 
 
 def days(steps, paying=False):
-    """Due caselle al giorno, tre pagando gli dei."""
+    """Due caselle al giorno, tre con Nobiltà di spada."""
     speed = 3 if paying else 2
     return (steps + speed - 1) // speed
 

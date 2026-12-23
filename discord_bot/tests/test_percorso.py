@@ -93,7 +93,7 @@ class ReplyTest(unittest.IsolatedAsyncioTestCase):
     async def test_route(self):
         embed = await bot.route_reply(None, "Milano - Venezia")
         self.assertEqual(embed.title, "Da Milano a Venezia")
-        self.assertIn("**2 giorni** di viaggio, 2 giorni pagando", embed.description)
+        self.assertIn("**2 giorni** di viaggio, 2 giorni con Nobiltà di spada.", embed.description)
         self.assertIn("Giorno 1: La Spezia\nGiorno 2: Venezia", embed.description)
         await bot.route_reply(None, "Venezia - Milano")
         self.assertEqual(self.page.await_count, 2)
