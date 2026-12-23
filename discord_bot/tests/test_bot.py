@@ -1,4 +1,7 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -109,6 +112,24 @@ class ChannelTest(unittest.TestCase):
 
     def test_direct_messages_have_no_name(self):
         self.assertFalse(bot.channel_matches(SimpleNamespace(id=1), "Test"))
+
+
+class TokenTest(unittest.TestCase):
+    def read(self, data):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "token.txt")
+            path.write_bytes(data)
+            with mock.patch.object(bot, "TOKEN_FILE", path), mock.patch.dict(
+                os.environ, clear=True
+            ):
+                return bot.read_token()
+
+    def test_notepad_encodings(self):
+        for encoding in ("utf-8", "utf-8-sig", "utf-16"):
+            self.assertEqual(self.read(" abc.def\r\n".encode(encoding)), "abc.def")
+
+    def test_empty_file(self):
+        self.assertEqual(self.read(b""), "")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
 """Bot Discord per Renaissance Kingdoms: !posizione <nome>."""
 
-import getpass
 import logging
 import os
 import re
 import sys
+from pathlib import Path
 from urllib.parse import quote
 
 import aiohttp
@@ -13,6 +13,7 @@ from discord.ext import commands
 
 import ryence
 
+TOKEN_FILE = Path(__file__).with_name("token.txt")
 PROFILE_URL = "https://www.renaissancekingdoms.com/FichePersonnage.php?login="
 STATUS = {
     "Kloster": "In convento",
@@ -139,17 +140,27 @@ async def posizione(ctx, *, nome=""):
     await ctx.send(reply, suppress_embeds=True)
 
 
+def read_token():
+    token = os.environ.get("DISCORD_TOKEN", "")
+    if not token and TOKEN_FILE.exists():
+        # Il Blocco note può salvare in UTF-16 o con il BOM.
+        data = TOKEN_FILE.read_bytes()
+        utf16 = data.startswith((b"\xff\xfe", b"\xfe\xff"))
+        token = data.decode("utf-16" if utf16 else "utf-8-sig", "replace")
+    return token.strip()
+
+
 def main():
     channel = os.environ.get("DISCORD_CHANNEL", "").strip().lstrip("#")
     if not channel:
         sys.exit("Imposta DISCORD_CHANNEL con il nome o l'ID del canale.")
-    token = os.environ.get("DISCORD_TOKEN") or getpass.getpass(
-        "Incolla il token e premi Invio (non si vede mentre lo incolli): "
-    )
+    token = read_token()
+    if not token:
+        sys.exit("Manca il token: incollalo in token.txt, salva e riavvia.")
     try:
-        RKBot(channel).run(token.strip(), root_logger=True)
+        RKBot(channel).run(token, root_logger=True)
     except discord.LoginFailure:
-        sys.exit("Discord ha rifiutato il token: generane uno nuovo e riprova.")
+        sys.exit("Discord ha rifiutato il token: correggi token.txt e riavvia.")
     except discord.PrivilegedIntentsRequired:
         sys.exit("Attiva Message Content Intent nella pagina Bot del portale.")
 

@@ -28,18 +28,21 @@ Serve Python 3.10 o successivo.
 3. Avvia il bot:
 
    **Windows:** doppio clic su `avvia.bat`. La prima volta installa ciò che
-   serve, poi chiede il token. Risponde nel canale `Test`: per cambiarlo,
+   serve e apre `token.txt` nel Blocco note: incolla il token, salva e chiudi.
+   Per cambiarlo, modifica quel file. Risponde nel canale `Test`: per cambiarlo,
    modifica la riga `DISCORD_CHANNEL` nel file.
 
    **Linux o macOS**, da questa cartella:
 
    ```sh
    python3 -m pip install -r requirements.txt
-   DISCORD_CHANNEL="Test" python3 bot.py
+   DISCORD_CHANNEL="Test" DISCORD_TOKEN="il-tuo-token" python3 bot.py
    ```
 
 `DISCORD_CHANNEL` accetta il nome del canale o il suo ID; il bot risponde solo
-lì. Il token si può passare anche con la variabile `DISCORD_TOKEN`.
+lì. Il token si legge da `DISCORD_TOKEN` oppure da `token.txt`, che resta sul tuo
+computer ed è escluso da Git: chi lo ottiene controlla il bot, quindi non
+condividere la cartella con quel file dentro.
 
 Il bot risponde finché il programma resta aperto.
 
