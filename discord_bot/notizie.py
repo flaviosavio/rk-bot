@@ -102,7 +102,9 @@ def normalize(text):
     """Confronto senza maiuscole, accenti e punteggiatura."""
     text = unicodedata.normalize("NFKD", text.casefold())
     text = "".join(c for c in text if not unicodedata.combining(c))
-    text = text.translate({ord("æ"): "ae", ord("ı"): "i", ord("đ"): "d"})
+    text = text.translate(
+        str.maketrans({"æ": "ae", "ı": "i", "đ": "d", "ł": "l", "ø": "o"})
+    )
     return " ".join(re.findall(r"\w+", text))
 
 
