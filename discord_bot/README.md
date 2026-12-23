@@ -21,6 +21,14 @@ città" è la data dell'ultimo caricamento per la città di residenza.
 l'Italia, con i nomi delle città leggibili. Le immagini restano nella cartella
 `mappe` e vengono rifatte se hanno più di una settimana.
 
+`!notizie <regno o provincia>` elenca i 10 articoli più recenti del
+[giornale dei Regni](https://www.degloriaregni.com/KAP/index.php), per esempio
+`!notizie Ducato di Milano`. Basta una parte del nome (`!notizie Milano`), e per
+i regni vale anche il nome italiano (`!notizie Francia`). Con un regno mostra le
+notizie nazionali; quelle locali stanno sotto le singole province. Se
+regno e provincia hanno lo stesso nome, per la seconda si scrive
+`!notizie provincia Venezia`. `!notizie` da solo elenca i regni.
+
 `!chiedi <domanda>` risponde in italiano su regole e storia del gioco, con i
 link alle pagine usate. Un'AI (Google Gemini, piano gratuito) cerca in un
 archivio locale con tutte le voci della
@@ -38,9 +46,9 @@ dice. Può comunque sbagliare: per le cose importanti apri le fonti.
   Si crea o si aggiorna con `aggiorna-archivio.bat`, oppure con
   `python3 raccogli.py`.
 
-La data dice quanto è recente l'informazione: il sito conosce solo gli
-avvistamenti che i suoi utenti hanno caricato. Il bot non accede al gioco e
-non usa le credenziali di alcun personaggio.
+Per `!posizione` e `!profilo`, la data dice quanto è recente l'informazione:
+RK-Tools conosce solo gli avvistamenti che i suoi utenti hanno caricato. Il bot
+non accede al gioco e non usa le credenziali di alcun personaggio.
 
 ## Avvio
 
