@@ -1,4 +1,4 @@
-"""Bot Discord per Renaissance Kingdoms: !posizione, !profilo e !mappa."""
+"""Bot Discord per Renaissance Kingdoms: !posizione, !profilo, !mappa e !notizie."""
 
 import asyncio
 import logging
@@ -13,6 +13,7 @@ import discord
 from discord.ext import commands
 
 import mappa as maps
+import notizie as press
 import ryence
 
 TOKEN_FILE = Path(__file__).with_name("token.txt")
@@ -173,6 +174,83 @@ async def profile_reply(session, name):
     return reply, None
 
 
+def format_articles(place, articles, provinces=()):
+    lines = []
+    for article in articles:
+        title = article.title.replace("[", "(").replace("]", ")")
+        if len(title) > 160:
+            title = title[:159].rstrip() + "…"
+        title = discord.utils.escape_markdown(title)
+        lines.append(f"`{article.date}` [{title}]({article.url})")
+    embed = discord.Embed(
+        title=f"Notizie: {place.name}",
+        url=f"{press.BASE_URL}index.php",
+        description="\n".join(lines) or "Nessun articolo pubblicato.",
+    )
+    if place.is_kingdom and provinces:
+        names = ", ".join(
+            f"provincia {p.name}" if p.name == place.name else p.name
+            for p in provinces
+        )
+        embed.set_footer(
+            text=f"Notizie sull'intero regno. Per quelle locali scrivi: {names}"[:2048]
+        )
+    return embed
+
+
+def articles_as_text(place, articles):
+    """Per i canali senza riquadri: titoli più corti, limite 2000 caratteri."""
+    lines = [f"**Notizie: {place.name}**"]
+    for article in articles:
+        title = article.title
+        if len(title) > 90:
+            title = title[:89].rstrip() + "…"
+        title = discord.utils.escape_markdown(title)
+        lines.append(f"{article.date} {title} <{article.url}>")
+    if not articles:
+        lines.append("Nessun articolo pubblicato.")
+    return "\n".join(lines)[:2000]
+
+
+async def news_reply(session, wanted):
+    """Testo e riquadro (assente se il luogo non è chiaro)."""
+    try:
+        places = await press.get_places(session)
+        found = press.find_places(places, wanted)
+        if len(found) == 1:
+            place = found[0]
+            articles = await press.latest_articles(session, place)
+            provinces = [
+                p
+                for p in places
+                if p.kingdom == place.kingdom and not p.is_kingdom
+            ]
+            return (
+                articles_as_text(place, articles),
+                format_articles(place, articles, provinces),
+            )
+    except press.PressError as error:
+        log.warning("Notizie di %r non disponibili: %s", wanted, error)
+        return "Il giornale dei Regni non risponde o è cambiato. Riprova più tardi.", None
+    if found:
+        text = "Quale intendi?"
+        names = [p.name for p in found]
+    elif wanted:
+        text = "Non trovo questo regno o provincia nel giornale."
+        names = press.similar_names(places, wanted)
+        if names:
+            text += " Forse cercavi:"
+        else:
+            text += " Scrivi `!notizie` per l'elenco dei regni."
+    else:
+        text = (
+            "Scrivi un regno o una provincia, per esempio "
+            "`!notizie Ducato di Milano`.\nRegni:"
+        )
+        names = [p.name for p in places if p.is_kingdom]
+    return "\n".join([text, *(f"- {name}" for name in names)])[:2000], None
+
+
 def channel_matches(channel, wanted):
     """Il canale si indica con l'ID o con il nome, per esempio Test."""
     if wanted.isdecimal():
@@ -211,6 +289,7 @@ class RKBot(commands.Bot):
         self.add_command(posizione)
         self.add_command(profilo)
         self.add_command(mappa)
+        self.add_command(notizie)
 
     async def setup_hook(self):
         self.http_session = aiohttp.ClientSession(
@@ -342,6 +421,18 @@ async def mappa(ctx, *, zona="regni"):
             await ctx.send(f"{source}\nImmagine non disponibile, riprova più tardi.")
             return
         await ctx.send(source, file=discord.File(path))
+
+
+@commands.command()
+@commands.cooldown(3, 15)
+async def notizie(ctx, *, luogo=""):
+    """Ultimi articoli del giornale su un regno o una provincia."""
+    async with ctx.typing():
+        text, embed = await news_reply(ctx.bot.http_session, luogo.strip())
+    if embed and ctx.channel.permissions_for(ctx.me).embed_links:
+        await ctx.send(embed=embed)
+        return
+    await ctx.send(text, suppress_embeds=True)
 
 
 def read_token():
