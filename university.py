@@ -1,7 +1,7 @@
 import re
 
 from gameurls import *
-from bs4 import BeautifulSoup
+from webpage import parse_html, read_page
 
 class Classroom(object):
     """
@@ -32,24 +32,24 @@ def get_classrooms(char):
     if char.level < 2:
         return []
     classrooms = []
-    page = char.visit(province_url).read()
+    page = read_page(char.visit(province_url))
 
-    for m in re.finditer("(textePage\[2\]\[1\]\[)(\d+)(\]\[\'Texte\'\] = \')", page, re.IGNORECASE):
+    for m in re.finditer(r"(textePage\[2\]\[1\]\[)(\d+)(\]\[\'Texte\'\] = \')", page, re.IGNORECASE):
         classroom = Classroom(int(m.group(2)))
         start = m.end(0)
         end = page.find("';", start)
         text = page[start:end]
-        soup = BeautifulSoup(text)
+        soup = parse_html(text)
 
         classroom.teacher = soup.a.text
 
-        m = re.search("(Free\s*places\s*:\s*)(\d+)", soup.text, re.IGNORECASE)
+        m = re.search(r"(Free\s*places\s*:\s*)(\d+)", soup.text, re.IGNORECASE)
         classroom.free_places = int(m.group(2))
         
-        m = re.search("(Total\s*)(\d+).(\d+)", soup.text, re.IGNORECASE)
+        m = re.search(r"(Total\s*)(\d+).(\d+)", soup.text, re.IGNORECASE)
         classroom.fee = int(m.group(2)) * 100 + int(m.group(3))
 
-        m = re.search("(Teaching\s*:\s*)(\w+.*)(\s*Free)", soup.text, re.IGNORECASE)
+        m = re.search(r"(Teaching\s*:\s*)(\w+.*)(\s*Free)", soup.text, re.IGNORECASE)
         classroom.subject = m.group(2).lower()
 
         classrooms.append(classroom)

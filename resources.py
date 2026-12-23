@@ -3,7 +3,7 @@ import random
 
 from init import log
 from gameurls import *
-from bs4 import BeautifulSoup
+from webpage import parse_html, read_page
 from gamedata import *
 
 resource_list = ["lake", "orchard", "forest"]
@@ -17,7 +17,7 @@ def get_resource_type(char):
     - `char`: The character object
     """
 
-    soup = BeautifulSoup(char.visit(town_url).read())
+    soup = parse_html(read_page(char.visit(town_url)))
     tag = soup.find("a",{"class":"lieu_village01 lieu_village"})
     resource = (tag.text.split("\n"))[0].lower() if tag != None else None
     return resource
@@ -39,8 +39,8 @@ def has_equipped_tool(char, resource):
     if resource == "orchard":
         return char.tools[66] or char.tools[67]
     if resource == "forest":
-        text = BeautifulSoup(get_resource_text(char)).text
-        can_lend = False if re.search("no\s*more.*to\s*lend", text, re.IGNORECASE) else True
+        text = parse_html(get_resource_text(char)).text
+        can_lend = False if re.search(r"no\s*more.*to\s*lend", text, re.IGNORECASE) else True
         return can_lend or char.tools[73]
 
 
@@ -95,7 +95,7 @@ def get_resource_text(char):
     - `char`: The character object
     """
     
-    page = char.visit(resource_url).read()
+    page = read_page(char.visit(resource_url))
     s1 = "textePage[0]['Texte'] = '"
     s2 = "';"
     start = page.find(s1) + len(s1)
@@ -138,8 +138,8 @@ def get_max_moves(char, resource):
 
     divisor = {"lake":5, "orchard":3, "forest":10} 
     addend = {"lake":2, "orchard":2, "forest":1}
-    m = re.search("(\d+)(/)(\d+)", get_resource_text(char))
-    chances = char.intelligence/divisor[resource] + addend[resource] if m == None else int(m.group(3)) - int(m.group(1))
+    m = re.search(r"(\d+)(/)(\d+)", get_resource_text(char))
+    chances = char.intelligence//divisor[resource] + addend[resource] if m == None else int(m.group(3)) - int(m.group(1))
     chances = min(3,chances) if resource == "forest" else chances
     return chances
 
@@ -158,11 +158,11 @@ def set_Y_coordinate(char, resource):
         y = min(19, char.strength)
         y = min(6, y) if not char.tools[71] else y
     elif resource == "orchard":
-        y = min(4, char.strength/5)
+        y = min(4, char.strength//5)
         y = min(2,y) if not char.tools[67] else y
         y = min(0,y) if not char.tools[66] and not char.tools[67] else y
     else:
-        y = min(3, char.strength/5)
+        y = min(3, char.strength//5)
     return y
 
 
@@ -175,10 +175,10 @@ def get_yield(text, resource):
     - `resource`: The resource being harvested
     """
     if resource in ["lake", "orchard"]:
-        m = re.search("(\d+)(\s*%)", text)
+        m = re.search(r"(\d+)(\s*%)", text)
         return int(m.group(1))
     else:
-        m = re.search("(<br>\s*)(\d+)(.*wood)", text, re.IGNORECASE)
+        m = re.search(r"(<br>\s*)(\d+)(.*wood)", text, re.IGNORECASE)
         return int(m.group(2))
 
 

@@ -1,4 +1,3 @@
-import urllib
 
 
 import market
@@ -8,7 +7,6 @@ import travel
 from diet import *
 from gamedata import *
 from gameurls import *
-from bs4 import BeautifulSoup
 
 
 def L0to1(char, field):

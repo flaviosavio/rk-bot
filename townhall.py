@@ -1,7 +1,7 @@
 import re
 
 from gameurls import townhall_url
-from bs4 import BeautifulSoup
+from webpage import parse_html, read_page
 
 class Job():
     """
@@ -33,31 +33,31 @@ def get_jobs(char):
     """
 
     response = char.visit(townhall_url)
-    page = response.read()
+    page = read_page(response)
     jobs = []
 
-    for m in re.finditer("textePage\[2\]\[\d+\]\[\'Texte\'\] = \'", page, re.IGNORECASE):
+    for m in re.finditer(r"textePage\[2\]\[\d+\]\[\'Texte\'\] = \'", page, re.IGNORECASE):
         start = m.end(0)
         end = page.find("';", start)
         text = page[start:end]
-        soup = BeautifulSoup(text)
+        soup = parse_html(text)
 
         if  re.search('you have the profile for the job.', text, re.IGNORECASE)  or re.search('you meet the requirements for this job.',text, re.IGNORECASE):
             job = Job()
             job.employer = soup.a.text if soup.find('a') else "Province/County"
-            m = re.search('Skills required: \d+ ', text, re.IGNORECASE)
+            m = re.search(r'Skills required: \d+ ', text, re.IGNORECASE)
             if m != None: #skills are required. we need to see which are that
                 job.stat_required = True
                 job.stat_value = int((m.group(0).split(" "))[2])
                 job.stat = text[m.end(0):text.find("Points")].lower()
-            m = re.search('(Wages\s*:\s*)([0-9.,]+)', text, re.IGNORECASE)
+            m = re.search(r'(Wages\s*:\s*)([0-9.,]+)', text, re.IGNORECASE)
             job.wage =  float(re.sub(",", ".", m.group(2)))
             m = re.search('requires a worker to ', text, re.IGNORECASE)
             if m == None:
                 m = re.search('looking for a ', text, re.IGNORECASE)
             job.description = text[m.end(0):text.find('.', m.end(0))]
-            m = re.search('value="\d+"', text, re.IGNORECASE)
-            m = re.search("\d+", m.group(0))
+            m = re.search(r'value="\d+"', text, re.IGNORECASE)
+            m = re.search(r"\d+", m.group(0))
             job.formcode = int(m.group(0))
             jobs.append(job)
 

@@ -4,6 +4,7 @@ from gameurls import *
 from collections import deque
 from gamedata import node_map
 from init import log
+from webpage import read_page
 
 def load_world_map():
     """
@@ -96,9 +97,9 @@ def get_next_hop(char, destination, exclude_list = []):
         char.logger.write(log() + " Invalid node number\n")
         return None
 
-    page = char.visit(outskirts_url).read()
+    page = read_page(char.visit(outskirts_url))
     neighbours = []
-    for m in re.finditer("(textePage\[0\]\[)(\d+)(\]\[\'Texte\'\] = \')", page, re.IGNORECASE):
+    for m in re.finditer(r"(textePage\[0\]\[)(\d+)(\]\[\'Texte\'\] = \')", page, re.IGNORECASE):
         neighbours.append(int(m.group(2)))
 
     adjlist = load_world_map()    

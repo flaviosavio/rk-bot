@@ -23,9 +23,9 @@ hungerTable = {
 }
 
 scrape_strings = {
-"hunger":"hunger\s*:\s*",
-"health":"(health|fitness)\s*:\s*",
-"activity":"activity\s*:\s*",
+"hunger":r"hunger\s*:\s*",
+"health":r"(health|fitness)\s*:\s*",
+"activity":r"activity\s*:\s*",
 }
 
 

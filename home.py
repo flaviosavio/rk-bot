@@ -1,8 +1,7 @@
-from bs4 import BeautifulSoup
+from webpage import encode_form, parse_html, read_page
 from gameurls import *
 from gamedata import item_map
 
-import urllib
 import re
 
 class Home():
@@ -39,16 +38,16 @@ class Home():
         s2 = "textePage[2] = new"
 
         response = self.char.visit(myhome_url)
-        page = response.read()
+        page = read_page(response)
 
         start = page.find(s1)
         end = page.find(s2)
         end = page.rfind("'",start,end)
         start+=len(s1)
-        soup = BeautifulSoup(page[start:end])
+        soup = parse_html(page[start:end])
 
         self.money = soup.find('div', {'id' : 'Item10'}).text
-        m = re.search('\d+.\d+', self.money)
+        m = re.search(r'\d+.\d+', self.money)
         self.money = float(re.sub(",",".",m.group(0)))
 
         no_of_items = soup.find_all('div', {'class' : 'inventaire_contenu_01_nbre'})
@@ -86,12 +85,12 @@ class Home():
         transfer_url = game_url + "Action.php?action=69&c=1&type=" + str(item)+ "&IDParametre=0"
         if item == 0: #if its money we are transfering
             self.money -= quantity
-            post =  urllib.urlencode({'destination':'transfererPropriete', 'submit':'OK', 'quantite':'100'})
+            post =  encode_form({'destination':'transfererPropriete', 'submit':'OK', 'quantite':'100'})
             while quantity > 100:
                 self.char.visit(transfer_url, post)
                 quantity-=100
 
-        self.char.visit(transfer_url, urllib.urlencode({'destination':'transfererPropriete', 'submit':'OK', 
-                                                    'quantite':str(quantity) }))
+        self.char.visit(transfer_url, encode_form({'destination':'transfererPropriete', 'submit':'OK', 
+                                                    'quantite':str(round(quantity, 2)) }))
         self.update_inventory()
         self.char.update_inventory()

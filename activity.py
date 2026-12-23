@@ -1,15 +1,14 @@
-import urllib
 import time
 import re
 import townhall
-import resource
+import resources
 import travel
 import university
 
 from townhall import Job
 from init import log
 from gameurls import *
-from bs4 import BeautifulSoup
+from webpage import encode_form, parse_html, read_page
 
 
 
@@ -47,7 +46,7 @@ def apply_for_job(char, evaluator = sample_job_evaluator):
     if job == None:
         return False
 
-    char.visit(game_url+"Action.php?action=13", urllib.urlencode({"IDOffre":str(job.formcode)}))
+    char.visit(game_url+"Action.php?action=13", encode_form({"IDOffre":str(job.formcode)}))
 
 
     result = char.is_working()
@@ -74,12 +73,12 @@ def work_in_mine(char, duration=1, mine=None):
 
     s1 = "textePage[1]['Texte'] = '"
     s2 = "textePage[2] = new"
-    page = char.visit(outskirts_url).read()
+    page = read_page(char.visit(outskirts_url))
     start = page.find(s1)
     end = page.find(s2)
     end = page.rfind("'",start,end)
     start+=len(s1)
-    soup = BeautifulSoup(page[start:end])
+    soup = parse_html(page[start:end])
     forms = soup.find_all('form')
     mine_list = [game_url+form['action'] for form in forms if "t=mine" in form['action']]
     mine_list = set(mine_list)
@@ -90,14 +89,14 @@ def work_in_mine(char, duration=1, mine=None):
     else :
         if mine == None:
             for url in mine_list:
-                res = char.visit(url, urllib.urlencode({'duree':str(duration)})).read()
+                res = read_page(char.visit(url, encode_form({'duree':str(duration)})))
                 if "overcrowded" in res.lower():
-                    m = re.search("(&n=)(\d+)",url,re.IGNORECASE)
+                    m = re.search(r"(&n=)(\d+)",url,re.IGNORECASE)
                     char.logger.write(log() + " The mine on node " + m.group(2) + " is full\n")
         else:
             for url in mine_list:
                 if "n="+str(mine) in url:
-                    res = char.visit(url, urllib.urlencode({'duree':str(duration)})).read()
+                    res = read_page(char.visit(url, encode_form({'duree':str(duration)})))
                     if "overcrowded" in res.lower():
                         char.logger.write(log() + " Mine " + str(mine) + " is full\n")
                 break
@@ -123,18 +122,18 @@ def apply_for_imw(char, duration=1):
 
     s1 = "textePage[1]['Texte'] = '"
     s2 = "textePage[2] = new"
-    page = char.visit(outskirts_url).read()
+    page = read_page(char.visit(outskirts_url))
     start = page.find(s1)
     end = page.find(s2)
     end = page.rfind("'",start,end)
     start+=len(s1)
-    soup = BeautifulSoup(page[start:end])
+    soup = parse_html(page[start:end])
     forms = soup.find_all('form')
     url_list = [game_url+form['action'] for form in forms if "t=rmi" in form['action']]
     url_list = set(url_list)
 
     for url in url_list:
-        char.visit(url, urllib.urlencode({'duree':str(duration)}))
+        char.visit(url, encode_form({'duree':str(duration)}))
     
 
     result = char.is_working()
@@ -158,7 +157,7 @@ def pick_herbs(char, duration=2):
     if duration not in [2,6,12,24]:
         duration = 2
     url = game_url+"Action.php?action=338&t=rechercheComposants"
-    char.visit(url, urllib.urlencode({'duree':str(duration)}))
+    char.visit(url, encode_form({'duree':str(duration)}))
 
     result = char.is_working()
     char.logger.write(log() + " Pick herbs: " + str(result) + " (" + str(char.activity) + ")" + "\n")
@@ -175,7 +174,7 @@ def look_for_rare_materials(char):
 
     if char.is_working():
         return False
-    page = char.visit(outskirts_url).read()
+    page = read_page(char.visit(outskirts_url))
     m = re.search("Action.php?action=275", page, re.IGNORECASE)
     if m == None:
         char.logger.write(log() + " There are no rare materials on this node\n")
@@ -207,7 +206,7 @@ def travel_on_road(char, dst, exclude_nodes = []):
     destination = travel.get_next_hop(char, dst, exclude_nodes)
     if destination == None: 
         return False
-    char.visit(game_url+"Action.php?action=68", urllib.urlencode({"n":str(destination)}))
+    char.visit(game_url+"Action.php?action=68", encode_form({"n":str(destination)}))
     result = char.is_working()
     char.logger.write(log() + " Traveling to node " + str(destination) + " - " + str(result) + " (" + str(char.activity) + ")" + "\n")
     return result
@@ -248,7 +247,7 @@ def apply_for_militia(char):
     """
     if char.level < 1 or char.is_working():
         return False
-    page = char.visit(townhall_url).read()
+    page = read_page(char.visit(townhall_url))
     m = re.search("Action.php?action=43", page, re.IGNORECASE)
     if m == None:
         char.logger.write(log() + " Militia job is not available\n")
@@ -268,19 +267,19 @@ def harvester(char, rsc):
     - `rsc`: The resource to be harvested
     """
 
-    if rsc not in resource.resource_list:
+    if rsc not in resources.resource_list:
         char.logger.write(log() + " Illegal resource: " + str(rsc) + "\n")
         return False
 
-    if char.activity != resource.get_resource_string(rsc) and char.is_working():
+    if char.activity != resources.get_resource_string(rsc) and char.is_working():
         return False
 
-    limit_Y = resource.get_max_Y_coordinate(rsc)
+    limit_Y = resources.get_max_Y_coordinate(rsc)
     max_yield = 0
-    chances = resource.get_max_moves(char, rsc)
+    chances = resources.get_max_moves(char, rsc)
     br = char.get_browser()
     x = 0
-    y = resource.set_Y_coordinate(char, rsc)
+    y = resources.set_Y_coordinate(char, rsc)
     
     max_X = x
     max_Y = y
@@ -294,20 +293,20 @@ def harvester(char, rsc):
             traceback.print_exc(file=char.logger)
             time.sleep(15)
 
-        text = resource.get_resource_text(char)
-        tmp = resource.get_yield(text, rsc)
+        text = resources.get_resource_text(char)
+        tmp = resources.get_yield(text, rsc)
         char.logger.write("X:" + str(x) + " Y:" + str(y) + " " + str(tmp) + "\n")
         if tmp > max_yield:
             max_yield = tmp
             max_X = x
             max_Y = y
-        x = resource.update_X_coordinate(x, y, rsc)
+        x = resources.update_X_coordinate(x, y, rsc)
         y = (y-1) if x == 0 else y
-        m = re.search("(\d+)(/)(\d+)", text)
+        m = re.search(r"(\d+)(/)(\d+)", text)
         chances = int(m.group(3)) - int(m.group(1)) 
 
     char.visit(game_url+"Action.php?action=50&x="+str(max_X)+"&y="+str(max_Y))
-    max_Yield = resource.get_yield(resource.get_resource_text(char), rsc)
+    max_Yield = resources.get_yield(resources.get_resource_text(char), rsc)
 
     result = char.is_working()
     char.logger.write(log() + " Harvest " + str(rsc) + " : "  + str(result) + " (" + str(char.activity) + ")")
@@ -325,13 +324,13 @@ def harvest_resource(char, autousetool=True, autobuytool=False, price=None):
     - `char`: The character object
     """
     
-    rsc = resource.get_resource_type(char)
-    if rsc in resource.resource_list:
-        if autousetool and not resource.has_equipped_tool(char, rsc):
-            resource.use_tool(char, rsc)
-        if autobuytool and not resource.has_equipped_tool(char, rsc):
-            resource.buy_tool(char, rsc)
-            resource.use_tool(char, rsc)
+    rsc = resources.get_resource_type(char)
+    if rsc in resources.resource_list:
+        if autousetool and not resources.has_equipped_tool(char, rsc):
+            resources.use_tool(char, rsc)
+        if autobuytool and not resources.has_equipped_tool(char, rsc):
+            resources.buy_tool(char, rsc)
+            resources.use_tool(char, rsc)
         return harvester(char, rsc)
     else:
         char.logger.write(log() + " Harvest Resource: False (" + str(char.activity)+ ") - unknown resource - " + str(rsc) + "\n")
@@ -370,7 +369,7 @@ def attend_lessons(char, subjects=[]):
             rooms += subject_rooms
     
     for room in rooms:
-        char.visit(game_url + "Action.php?action=79&type=3&id=" + str(room.ID), urllib.urlencode({}))
+        char.visit(game_url + "Action.php?action=79&type=3&id=" + str(room.ID), encode_form({}))
         if char.is_working():
             char.logger.write(log() + " Attending Lesson: " + room.subject + " taught by " + room.teacher + " (" + str(char.activity) +")\n")
             return True

@@ -1,4 +1,5 @@
-import urllib, httplib, urllib2
+import http.client
+import urllib.request
 import socks
 
 
@@ -14,10 +15,10 @@ def log():
 
 
 
-class SocksiPyConnection(httplib.HTTPConnection):
+class SocksiPyConnection(http.client.HTTPConnection):
     def __init__(self, proxytype, proxyaddr, proxyport = None, rdns = True, username = None, password = None, *args, **kwargs):
         self.proxyargs = (proxytype, proxyaddr, proxyport, rdns, username, password)
-        httplib.HTTPConnection.__init__(self, *args, **kwargs)
+        http.client.HTTPConnection.__init__(self, *args, **kwargs)
 
     def connect(self):
         self.sock = socks.socksocket()
@@ -27,14 +28,14 @@ class SocksiPyConnection(httplib.HTTPConnection):
         self.sock.connect((self.host, self.port))
 
 
-class SocksiPyHandler(urllib2.HTTPHandler):
+class SocksiPyHandler(urllib.request.HTTPHandler):
     def __init__(self, *args, **kwargs):
         self.args = args
         self.kw = kwargs
-        urllib2.HTTPHandler.__init__(self)
+        urllib.request.HTTPHandler.__init__(self)
 
     def http_open(self, req):
-        def build(host, port=None, strict=None, timeout=0):
-            conn = SocksiPyConnection(*self.args, host=host, port=port, strict=strict, timeout=timeout, **self.kw)
+        def build(host, port=None, timeout=0):
+            conn = SocksiPyConnection(*self.args, host=host, port=port, timeout=timeout, **self.kw)
             return conn
         return self.do_open(build, req)

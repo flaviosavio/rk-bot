@@ -1,10 +1,9 @@
 from gameurls import *
-from bs4 import BeautifulSoup
+from webpage import encode_form, parse_html, read_page
 from gamedata import item_map
 from init import log
 
 import re
-import urllib
 import time
 
 
@@ -23,15 +22,15 @@ def get_market_sales(char, item=None):
     """
 
     response = char.visit(market_url)
-    page = response.read()    
-    m = re.search("textePage\[0\]\[\'Texte\'\] = '",  page, re.IGNORECASE)
+    page = read_page(response)    
+    m = re.search(r"textePage\[0\]\[\'Texte\'\] = '",  page, re.IGNORECASE)
     start = m.end(0)
     end = page.find("';",start)
-    soup = BeautifulSoup(page[start:end])
+    soup = parse_html(page[start:end])
 
     data = soup.find_all("td") 
     market_data = []
-    for i in range(1,int(len(data)/6)):
+    for i in range(1,len(data)//6):
         inplist = data[6*i+5].form.find_all("input")
         market_item = int(inplist[2]["value"])
         market_price = int(inplist[1]["value"])
@@ -63,7 +62,7 @@ def snooze_till_market_reset(char):
     Arguments: - `char`:
     """
 
-    page = char.visit(market_url).read()
+    page = read_page(char.visit(market_url))
     s1 = "textePage[1]['Texte'] = '"
     s2 = "Sale"
     start = page.find(s1) + len(s1)
@@ -198,10 +197,10 @@ def buy(char, item, price = None, quantity=1, block=True):
             char.logger.write(log() + " Price:" + str(prix) + " Quantity:" + str(quantite) + " Money:" + str(money) + '\n')
             if (prix*quantite) > money:
                 got_money = False
-                quantite = int(money/prix)
+                quantite = money//prix
 
             money -= (prix * quantite)
-            poster.open(basket_url, urllib.urlencode({'IDParametre':'0', 'prix':str(prix),
+            poster.open(basket_url, encode_form({'IDParametre':'0', 'prix':str(prix),
                                                       'quantite':str(quantite), 'typeObjet':str(sales[0]) #bd
                                                       })) 
             to_buy -= quantite
@@ -209,7 +208,7 @@ def buy(char, item, price = None, quantity=1, block=True):
             if to_buy == 0 or got_money == False:
                 break
         
-        poster.open(submit_url, urllib.urlencode({}))
+        poster.open(submit_url, encode_form({}))
         char.logger.write(log() + " Ordered: " + str(ordered) + '\n')
         if block:
             snooze_till_market_reset(char)
