@@ -1,4 +1,4 @@
-"""Bot Discord per Renaissance Kingdoms: !posizione, !profilo, !mappa, !notizie e !percorso."""
+"""Bot Discord per Renaissance Kingdoms: .posizione, .profilo, .mappa, .notizie e .percorso."""
 
 import asyncio
 import logging
@@ -145,7 +145,7 @@ def format_not_found(name, result):
 
 async def _reply(session, name, command, fetch, render):
     if not VALID_NAME.fullmatch(name):
-        return f"Scrivi un solo nome, per esempio `!{command} Mahya`."
+        return f"Scrivi un solo nome, per esempio `.{command} Mahya`."
     try:
         result = await ryence.find_person(session, name)
         if result.person is None:
@@ -242,11 +242,11 @@ async def news_reply(session, wanted):
         if names:
             text += " Forse cercavi:"
         else:
-            text += " Scrivi `!notizie` per l'elenco dei regni."
+            text += " Scrivi `.notizie` per l'elenco dei regni."
     else:
         text = (
             "Scrivi un regno o una provincia, per esempio "
-            "`!notizie Ducato di Milano`.\nRegni:"
+            "`.notizie Ducato di Milano`.\nRegni:"
         )
         names = [p.name for p in places if p.is_kingdom]
     return "\n".join([text, *(f"- {name}" for name in names)])[:2000], None
@@ -287,7 +287,7 @@ async def route_reply(session, text):
     """Testo oppure riquadro."""
     usage = (
         "Scrivi partenza e arrivo separati da un trattino, per esempio "
-        "`!percorso Milano - La Spezia`."
+        "`.percorso Milano - La Spezia`."
     )
     if not text:
         return usage
@@ -347,7 +347,7 @@ class RKBot(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True
         super().__init__(
-            command_prefix="!",
+            command_prefix=".",
             intents=intents,
             help_command=None,
             allowed_mentions=discord.AllowedMentions.none(),
@@ -475,7 +475,7 @@ async def mappa(ctx, *, zona="regni"):
     zona = zona.strip().casefold()
     if zona not in maps.AREAS:
         await ctx.send(
-            f"Mappe disponibili: `!mappa` e `!mappa italia`.\n{source}"
+            f"Mappe disponibili: `.mappa` e `.mappa italia`.\n{source}"
         )
         return
     if not ctx.channel.permissions_for(ctx.me).attach_files:
