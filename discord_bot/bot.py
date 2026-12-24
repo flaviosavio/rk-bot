@@ -16,6 +16,7 @@ import conoscenza
 import esperto
 import mappa as maps
 import notizie as press
+import oggetti as goods
 import percorso as travel
 import ryence
 
@@ -324,6 +325,124 @@ async def route_reply(session, text):
     return format_route(start, end, travel.shortest_route(roads, start, end))
 
 
+def italian_number(number):
+    return number.replace(".", ",")
+
+
+def format_item(item, card=None):
+    rows = [("Prodotto da", ", ".join(item.jobs))]
+    if card:
+        rows += [
+            ("Ingredienti", card.ingredients),
+            ("Prezzo minimo", card.lowest and f"{italian_number(card.lowest)} ducati"),
+            ("Prezzo massimo", card.highest and f"{italian_number(card.highest)} ducati"),
+            ("Peso", italian_number(card.weight)),
+        ]
+    details = "\n".join(f"**{label}**: {value}" for label, value in rows if value)
+    text = discord.utils.escape_markdown(item.description or "Nessuna descrizione.")
+    embed = discord.Embed(
+        title=discord.utils.escape_markdown(item.name)[:256],
+        url=card.url if card else None,
+        description=f"{text[:1500]}\n\n{details}".strip(),
+    )
+    source = "Testo del gioco."
+    if card:
+        source += " Il resto viene dalla wiki: i prezzi non sono quelli correnti del mercato."
+    embed.set_footer(text=source)
+    return embed
+
+
+def join_names(names, size):
+    """Quanti nomi entrano nello spazio, e quanti ne restano fuori."""
+    text = ""
+    for number, name in enumerate(names):
+        longer = f"{text}, {name}" if text else name
+        if len(longer) > size:
+            return f"{text} e altri {len(names) - number}"
+        text = longer
+    return text
+
+
+def format_foods(stat, groups):
+    size = 3600 // len(groups)
+    lines = []
+    for points, items in groups.items():
+        # Prima quelli che si producono: gli altri vengono quasi tutti da eventi.
+        items = sorted(items, key=lambda i: not i.jobs)
+        names = dict.fromkeys(
+            f"{i.name} ({', '.join(i.jobs)})" if i.jobs else i.name for i in items
+        )
+        lines.append(f"**+{points}**: {join_names(list(names), max(size, 60))}")
+    embed = discord.Embed(
+        title=f"Cibi e bevande: {stat}", description="\n".join(lines)[:4000]
+    )
+    embed.set_footer(
+        text="Tra parentesi l'artigiano che lo produce, se il gioco lo indica. "
+        "Gli altri effetti: .oggetto <nome>"
+    )
+    return embed
+
+
+def format_job(job, items):
+    names = list(dict.fromkeys(i.name for i in items))
+    embed = discord.Embed(
+        title=f"Oggetti prodotti: {job} ({len(names)})",
+        description=join_names(names, 3900),
+    )
+    embed.set_footer(
+        text="Solo gli oggetti la cui descrizione nel gioco nomina l'artigiano. "
+        "Dettagli: .oggetto <nome>"
+    )
+    return embed
+
+
+async def item_reply(session, wanted):
+    """Testo oppure riquadri: più di uno se lo stesso nome indica più oggetti."""
+    if not goods.normalize(wanted):
+        return "Scrivi il nome di un oggetto, per esempio `.oggetto pezzo di pane`."
+    items = await goods.get_items(session)
+    found = goods.find_items(items, wanted)
+    if len({goods.normalize(i.name) for i in found}) == 1:
+        cards = await asyncio.gather(
+            *(asyncio.to_thread(goods.wiki_card, items, i) for i in found[:3])
+        )
+        return [format_item(*pair) for pair in zip(found, cards)]
+    names = list(dict.fromkeys(i.name for i in found))
+    if names:
+        text = f"Quale intendi? ({len(names)} oggetti)"
+    else:
+        text = "Non trovo questo oggetto."
+        names = goods.similar_names(items, wanted)
+        if names:
+            text += " Forse cercavi:"
+    lines = [f"- {discord.utils.escape_markdown(n)}" for n in names[:20]]
+    if len(names) > 20:
+        lines.append("Aggiungi una parola per restringere la ricerca.")
+    return "\n".join([text, *lines])[:2000]
+
+
+async def food_reply(session, wanted):
+    stat = goods.find_stat(wanted)
+    if stat is None:
+        names = ", ".join(f"`{s.casefold()}`" for s in goods.STATS)
+        return f"Scrivi una caratteristica, per esempio `.cibo forza`: {names}."
+    groups = goods.foods_by_points(await goods.get_items(session), stat)
+    if not groups:
+        return f"Nessun cibo aumenta questa caratteristica: {stat}."
+    return [format_foods(stat, groups)]
+
+
+async def job_reply(session, wanted):
+    job = goods.find_job(wanted)
+    if job is None:
+        names = ", ".join(f"`{j}`" for j in goods.JOBS)
+        return f"Scrivi un mestiere, per esempio `.mestiere fabbro`: {names}."
+    items = goods.made_by(await goods.get_items(session), job)
+    if not items:
+        return f"Nessuna descrizione del gioco nomina questo mestiere: {job}."
+    return [format_job(job, items)]
+
+
 def channel_matches(channel, wanted):
     """Il canale si indica con l'ID o con il nome, per esempio Test."""
     if wanted.isdecimal():
@@ -365,6 +484,9 @@ class RKBot(commands.Bot):
         self.add_command(mappa)
         self.add_command(notizie)
         self.add_command(percorso)
+        self.add_command(oggetto)
+        self.add_command(cibo)
+        self.add_command(mestiere)
         self.add_command(chiedi)
 
     async def setup_hook(self):
@@ -543,6 +665,43 @@ def split_message(text, size=2000):
         parts.append(text[:cut].rstrip())
         text = text[cut:].lstrip()
     return [*parts, text] if text else parts
+
+
+async def send_goods(ctx, reply, wanted):
+    async with ctx.typing():
+        try:
+            answer = await reply(ctx.bot.http_session, wanted.strip())
+        except goods.ItemError as error:
+            log.warning("Oggetti non disponibili: %s", error)
+            answer = "Il sito dei Regni non risponde o è cambiato. Riprova più tardi."
+    if not isinstance(answer, str):
+        if ctx.channel.permissions_for(ctx.me).embed_links:
+            await ctx.send(embeds=answer)
+            return
+        answer = "\n\n".join(embed_as_text(embed) for embed in answer)
+    for part in split_message(answer):
+        await ctx.send(part, suppress_embeds=True)
+
+
+@commands.command()
+@commands.cooldown(3, 15)
+async def oggetto(ctx, *, nome=""):
+    """Descrizione, produzione e prezzi di un oggetto."""
+    await send_goods(ctx, item_reply, nome)
+
+
+@commands.command()
+@commands.cooldown(3, 15)
+async def cibo(ctx, *, caratteristica=""):
+    """Cibi e bevande che aumentano una caratteristica."""
+    await send_goods(ctx, food_reply, caratteristica)
+
+
+@commands.command()
+@commands.cooldown(3, 15)
+async def mestiere(ctx, *, nome=""):
+    """Oggetti prodotti da un artigiano."""
+    await send_goods(ctx, job_reply, nome)
 
 
 @commands.command()

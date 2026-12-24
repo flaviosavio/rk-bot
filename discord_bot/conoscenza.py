@@ -79,3 +79,18 @@ def search(query, language, limit=6, path=DATABASE):
             (match, language, limit),
         ).fetchall()
     return [Passage(*row) for row in rows]
+
+
+def page(title, language, path=DATABASE):
+    """Una pagina intera, cercata per titolo; None se manca."""
+    if not Path(path).exists():
+        return None
+    with closing(sqlite3.connect(f"{Path(path).as_uri()}?mode=ro", uri=True)) as db:
+        rows = db.execute(
+            "SELECT titolo, url, data, testo FROM brani "
+            "WHERE lower(titolo) = lower(?) AND lingua = ? ORDER BY rowid",
+            (title, language),
+        ).fetchall()
+    if not rows:
+        return None
+    return Passage(*rows[0][:3], "\n\n".join(row[3] for row in rows))
