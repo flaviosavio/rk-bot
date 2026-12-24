@@ -36,6 +36,18 @@ al giorno, tre con Nobiltà di spada. Vale anche `.percorso da Milano a La Spezi
 i percorsi più brevi sono più di uno, mostra quello che tocca più città. Non
 calcola i viaggi in nave.
 
+`.oggetto <nome>` mostra la descrizione di un oggetto con i testi italiani
+[pubblicati dal gioco](https://www.renaissancekingdoms.com/FragmentsRAR.php?lan=it).
+Se c'è `conoscenza.db`, aggiunge dalla wiki ingredienti, peso e prezzo minimo e
+massimo, quando la scheda li riporta: non sono i prezzi correnti del mercato.
+Basta una parte del nome; se gli oggetti sono più di uno, li elenca.
+
+`.cibo <caratteristica>` elenca cibi e bevande che aumentano fame (cioè la
+sazietà), forza, carisma, intelligenza, felicità o alcol, dal più efficace.
+
+`.mestiere <nome>` elenca gli oggetti prodotti da un artigiano, per esempio
+`.mestiere fabbro`. Compaiono solo quelli la cui descrizione nomina l'artigiano.
+
 `.chiedi <domanda>` risponde in italiano su regole e storia del gioco, con i
 link alle pagine usate. Un'AI (Google Gemini, piano gratuito) cerca in un
 archivio locale con tutte le voci della
