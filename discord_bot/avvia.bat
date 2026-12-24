@@ -24,7 +24,7 @@ for %%A in (token.txt) do if %%~zA==0 (
 if not exist chiave-ai.txt (
   type nul > chiave-ai.txt
   echo.
-  echo Per il comando !chiedi serve una chiave gratuita di Google Gemini.
+  echo Per il comando .chiedi serve una chiave gratuita di Google Gemini.
   echo Creala su https://aistudio.google.com/apikey
   echo Si apre il Blocco note: incolla la chiave, salva con Ctrl+S e chiudi.
   echo Se non la vuoi ora, chiudi senza scrivere: gli altri comandi funzionano.

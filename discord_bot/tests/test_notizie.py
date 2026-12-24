@@ -154,7 +154,7 @@ class SiteTest(unittest.IsolatedAsyncioTestCase):
             "": "- Corona de Aragón",
             "ducato": "- Ducato di Modena",
             "ducato di milno": "- Ducato di Milano",
-            "xyz": "Scrivi `!notizie`",
+            "xyz": "Scrivi `.notizie`",
         }.items():
             with self.subTest(name):
                 text, embed = await bot.news_reply(self.session, name)

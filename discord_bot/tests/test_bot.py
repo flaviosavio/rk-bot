@@ -216,6 +216,12 @@ class ChannelTest(unittest.TestCase):
         self.assertFalse(bot.channel_matches(SimpleNamespace(id=1), "Test"))
 
 
+class PrefixTest(unittest.TestCase):
+    def test_commands_start_with_a_dot(self):
+        client = bot.RKBot("Test")
+        self.assertEqual(client.command_prefix, ".")
+
+
 class TokenTest(unittest.TestCase):
     def read(self, data):
         with tempfile.TemporaryDirectory() as folder:

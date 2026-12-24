@@ -148,7 +148,7 @@ def format_not_found(name, result):
 
 async def _reply(session, name, command, fetch, render):
     if not VALID_NAME.fullmatch(name):
-        return f"Scrivi un solo nome, per esempio `!{command} Mahya`."
+        return f"Scrivi un solo nome, per esempio `.{command} Mahya`."
     try:
         result = await ryence.find_person(session, name)
         if result.person is None:
@@ -245,11 +245,11 @@ async def news_reply(session, wanted):
         if names:
             text += " Forse cercavi:"
         else:
-            text += " Scrivi `!notizie` per l'elenco dei regni."
+            text += " Scrivi `.notizie` per l'elenco dei regni."
     else:
         text = (
             "Scrivi un regno o una provincia, per esempio "
-            "`!notizie Ducato di Milano`.\nRegni:"
+            "`.notizie Ducato di Milano`.\nRegni:"
         )
         names = [p.name for p in places if p.is_kingdom]
     return "\n".join([text, *(f"- {name}" for name in names)])[:2000], None
@@ -271,7 +271,7 @@ def format_route(start, end, route):
         return embed
     lines = [
         f"**{day_count(travel.days(route.steps))}** di viaggio, "
-        f"{day_count(travel.days(route.steps, paying=True))} pagando gli dei.",
+        f"{day_count(travel.days(route.steps, paying=True))} con Nobiltà di spada.",
         f"Caselle: {route.steps}",
         "",
         "**Città lungo la strada**",
@@ -290,7 +290,7 @@ async def route_reply(session, text):
     """Testo oppure riquadro."""
     usage = (
         "Scrivi partenza e arrivo separati da un trattino, per esempio "
-        "`!percorso Milano - La Spezia`."
+        "`.percorso Milano - La Spezia`."
     )
     if not text:
         return usage
@@ -350,7 +350,7 @@ class RKBot(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True
         super().__init__(
-            command_prefix="!",
+            command_prefix=".",
             intents=intents,
             help_command=None,
             allowed_mentions=discord.AllowedMentions.none(),
@@ -373,7 +373,7 @@ class RKBot(commands.Bot):
         )
         self.ai_key = read_secret("GEMINI_API_KEY", AI_KEY_FILE)
         if not self.ai_key:
-            log.warning("!chiedi è spento: manca la chiave in %s", AI_KEY_FILE.name)
+            log.warning(".chiedi è spento: manca la chiave in %s", AI_KEY_FILE.name)
 
     async def close(self):
         if self.http_session:
@@ -444,7 +444,7 @@ class RKBot(commands.Bot):
 
     async def on_command_error(self, ctx, error):
         if isinstance(error, commands.NotOwner):
-            await ctx.send("Per ora `!chiedi` risponde solo al proprietario del bot.")
+            await ctx.send("Per ora `.chiedi` risponde solo al proprietario del bot.")
             return
         if isinstance(error, (commands.CommandNotFound, commands.CheckFailure)):
             return
@@ -489,7 +489,7 @@ async def mappa(ctx, *, zona="regni"):
     zona = zona.strip().casefold()
     if zona not in maps.AREAS:
         await ctx.send(
-            f"Mappe disponibili: `!mappa` e `!mappa italia`.\n{source}"
+            f"Mappe disponibili: `.mappa` e `.mappa italia`.\n{source}"
         )
         return
     if not ctx.channel.permissions_for(ctx.me).attach_files:
@@ -555,7 +555,7 @@ async def chiedi(ctx, *, domanda=""):
     if not 3 <= len(domanda) <= 500:
         await ctx.send(
             "Scrivi una domanda, al massimo 500 caratteri: per esempio "
-            "`!chiedi come si diventa sindaco?`"
+            "`.chiedi come si diventa sindaco?`"
         )
         return
     if not ctx.bot.ai_key:
@@ -570,7 +570,7 @@ async def chiedi(ctx, *, domanda=""):
                 (ctx.bot.http_session, ctx.bot.ai_key), domanda
             )
         except esperto.ExpertError as error:
-            log.warning("!chiedi non riuscito: %r", error.__cause__ or error)
+            log.warning(".chiedi non riuscito: %r", error.__cause__ or error)
             reply = str(error)
     for part in split_message(reply):
         await ctx.send(part, suppress_embeds=True)
