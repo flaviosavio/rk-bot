@@ -59,6 +59,48 @@ class PositionTest(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(self.post.call_args.args[2], {"pSelectedIds": "2"})
 
+    async def test_history(self):
+        pages = (
+            people_page(person_row(2, "Mahya")),
+            sightings_page(
+                ("2021-04-19", "Modena", ""),
+                ("2021-04-21", "Guastalla", "Kloster"),
+                ("2021-04-20", "Modena", ""),
+            ),
+        )
+        text = await self.reply("Mahya  2", *pages)
+        self.assertIn(
+            "**Ultimi 2 avvistamenti**\n```\n"
+            "2021-04-21  Guastalla (Ducato di Modena) - In convento\n"
+            "2021-04-20  Modena (Ducato di Modena)\n```",
+            text,
+        )
+        text = await self.reply("Mahya 50", *pages)
+        self.assertIn("Ultimi 3 avvistamenti** (RK-Tools non ne ha altri", text)
+        text = await self.reply("Mahya 1", *pages)
+        self.assertIn("Data: 2021-04-21", text)
+
+    async def test_history_without_sightings_or_with_zero(self):
+        text = await self.reply(
+            "Mahya 5", people_page(person_row(2, "Mahya")), sightings_page()
+        )
+        self.assertIn("Nessun avvistamento", text)
+        self.assertIn("almeno 1", await self.reply("Mahya 0"))
+        self.post.assert_not_called()
+
+    async def test_long_history_is_split(self):
+        rows = [(f"2021-04-{d % 28 + 1:02}", "Guastalla", "") for d in range(200)]
+        text = await self.reply(
+            "Mahya 500", people_page(person_row(2, "Mahya")), sightings_page(*rows)
+        )
+        self.assertIn("al massimo 200", text)
+        parts = bot.split_blocks(text)
+        self.assertGreater(len(parts), 1)
+        for part in parts:
+            self.assertLessEqual(len(part), 2000)
+            self.assertEqual(part.count("```"), 2)
+        self.assertEqual("".join(parts).count("2021-04-"), 200)
+
     async def test_status_is_translated(self):
         text = await self.reply(
             "Mahya",

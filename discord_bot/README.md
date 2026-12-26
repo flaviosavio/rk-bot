@@ -10,6 +10,10 @@ Principato: Grafschaft von Augsburg
 Regno: SRING
 ```
 
+`.posizione <nome> <numero>` elenca gli ultimi avvistamenti, uno per riga con
+data, città e provincia: `.posizione Frastornata 50` mostra i 50 più recenti. Il
+sito ne conserva al massimo 200 per personaggio.
+
 `.profilo <nome>` mostra il link alla scheda e le statistiche pubblicate dallo
 stesso sito: residenza, livello, mestiere, campi, studi e stato. Il link compare
 anche quando il sito non ha dati su quel nome; la scheda si apre a chi è

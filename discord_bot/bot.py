@@ -92,6 +92,38 @@ def format_position(person, sighting):
     return f"{profile_link(person.name)}\n```\n" + "\n".join(lines) + "\n```"
 
 
+def format_history(person, sightings, count):
+    """Un avvistamento per riga, dal più recente."""
+    if not sightings:
+        return format_position(person, None)
+    shown = sightings[:count]
+    title = f"**Ultimi {len(shown)} avvistamenti**"
+    if len(shown) == 1:
+        title = "**Un solo avvistamento**"
+    if len(shown) < count:
+        if len(sightings) >= ryence.MAX_SIGHTINGS:
+            title += f" (RK-Tools ne mostra al massimo {ryence.MAX_SIGHTINGS})"
+        else:
+            title += f" (RK-Tools non ne ha altri, ne avevi chiesti {count})"
+    lines = []
+    for sighting in shown:
+        line = f"{sighting.date}  {sighting.town} ({sighting.province})"
+        if sighting.status:
+            line += f" - {STATUS.get(sighting.status, sighting.status)}"
+        lines.append(line)
+    return f"{profile_link(person.name)}\n{title}\n```\n" + "\n".join(lines) + "\n```"
+
+
+def split_blocks(text, size=2000):
+    """Divide a fine riga un testo che termina con un blocco ```."""
+    parts = []
+    while len(text) > size:
+        cut = text.rfind("\n", 0, size - 3)
+        parts.append(text[:cut] + "\n```")
+        text = "```" + text[cut:]
+    return [*parts, text]
+
+
 async def fetch_profile(session, person):
     return await asyncio.gather(
         ryence.resident_stats(session, person),
@@ -157,7 +189,24 @@ async def _reply(session, name, command, fetch, render):
     return render(result.person, data)
 
 
-async def position_reply(session, name):
+async def position_reply(session, text):
+    """Ultimo avvistamento, oppure gli ultimi N: "Mahya 50"."""
+    name, _, number = text.rpartition(" ")
+    if name and number.isdecimal():
+        count = int(number[:9])
+        if count == 0:
+            return "Il numero di avvistamenti deve essere almeno 1."
+        name = name.strip()
+        if count > 1:
+            return await _reply(
+                session,
+                name,
+                "posizione",
+                ryence.all_sightings,
+                lambda person, found: format_history(person, found, count),
+            )
+    else:
+        name = text
     return await _reply(
         session, name, "posizione", ryence.last_sighting, format_position
     )
@@ -446,10 +495,11 @@ class RKBot(commands.Bot):
 @commands.command()
 @commands.cooldown(3, 15)
 async def posizione(ctx, *, nome=""):
-    """Ultimo avvistamento di un personaggio."""
+    """Ultimo avvistamento di un personaggio, o gli ultimi se c'è un numero."""
     async with ctx.typing():
         reply = await position_reply(ctx.bot.http_session, nome.strip())
-    await ctx.send(reply, suppress_embeds=True)
+    for part in split_blocks(reply):
+        await ctx.send(part, suppress_embeds=True)
 
 
 @commands.command()

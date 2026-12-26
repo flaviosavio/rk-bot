@@ -8,6 +8,7 @@ import aiohttp
 
 BASE_URL = "https://www.ryence.de/RK/evaluation/"
 MAX_RESULTS = 50  # il sito tronca l'elenco delle persone trovate
+MAX_SIGHTINGS = 200  # e quello degli avvistamenti di una persona
 
 
 class RyenceError(Exception):
@@ -204,11 +205,16 @@ async def find_person(session, name):
     return pick_person(parse_people(html), name)
 
 
-async def last_sighting(session, person):
+async def all_sightings(session, person):
+    """Dal più recente al più vecchio."""
     html = await _post(
         session, "person/person_overview.php", {"pSelectedIds": person.id}
     )
-    sightings = parse_sightings(html)
+    return parse_sightings(html)
+
+
+async def last_sighting(session, person):
+    sightings = await all_sightings(session, person)
     return sightings[0] if sightings else None
 
 
